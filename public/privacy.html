@@ -3,144 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aelos Privacy Policy | Pelorus Labs</title>
-<meta name="description" content="What Aelos collects, when, and why. Aelos works entirely on your device with no account; everything that sends data off your device is optional.">
+<title>Aelos privacy policy has moved to aelos.app | Pelorus Labs</title>
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#080b0f">
-<link rel="canonical" href="https://peloruslabs.co/privacy">
+<link rel="canonical" href="https://aelos.app/privacy">
+<script>location.replace('https://aelos.app/privacy' + location.hash);</script>
+<meta http-equiv="refresh" content="0; url=https://aelos.app/privacy">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <script src="/js/theme.js"></script>
 <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-
-<header class="masthead">
-  <div class="wrap">
-    <a class="brand" href="/" aria-label="Pelorus Labs home">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10.25" stroke="#c5cdd3" stroke-width="1.5"/><path d="M12 12 18.2 4.6" stroke="#f2df00" stroke-width="1.75" stroke-linecap="round"/><circle cx="12" cy="12" r="1.75" fill="#f2df00"/></svg>
-      <span>Pelorus Labs</span>
-    </a>
-    <nav aria-label="Main">
-      <a href="https://aelos.app">Aelos</a>
-      <a href="/support">Support</a>
-      <a href="/privacy" aria-current="page">Privacy</a>
-    </nav>
-  </div>
-</header>
-
 <main id="main">
-
 <section class="pagehead">
   <div class="wrap">
-    <p class="label">Legal</p>
-    <h1>Aelos Privacy Policy</h1>
-    <p class="lede">Aelos is an instrument display for sailboats. It is built to work entirely on your device with no account. Everything below that sends data off your device is optional, and the app tells you before it happens.</p>
-    <div class="meta">
-      <span class="label">Effective <b><span class="confirm">date of 1.0 release</span></b></span>
-      <span class="label">Pelorus Labs LLC, Washington, USA</span>
-    </div>
+    <p class="label">Pelorus Labs</p>
+    <h1>Aelos privacy policy lives at aelos.app</h1>
+    <p class="lede">You should be taken there automatically. If not, go to <a href="https://aelos.app/privacy">aelos.app/privacy</a>.</p>
   </div>
 </section>
-
-<div class="wrap doc">
-  <aside>
-    <p class="label">Contents</p>
-    <ol>
-      <li><a href="#no-account">Without an account</a></li>
-      <li><a href="#account">If you create an account</a></li>
-      <li><a href="#remote">Remote viewing</a></li>
-      <li><a href="#reports">Problem reports</a></li>
-      <li><a href="#never">What we do not do</a></li>
-      <li><a href="#providers">Service providers</a></li>
-      <li><a href="#children">Children</a></li>
-      <li><a href="#rights">Your rights</a></li>
-      <li><a href="#changes">Changes</a></li>
-    </ol>
-  </aside>
-
-  <article class="prose">
-    <p><strong>Who we are:</strong> Pelorus Labs LLC, Washington, USA. Contact: <a href="mailto:privacy@peloruslabs.co">privacy@peloruslabs.co</a>.</p>
-
-    <h2 id="no-account">1. What Aelos does without an account</h2>
-    <p>The app reads instrument data from a gateway on your boat's own Wi-Fi network and shows it on gauges. That data stays on your device. Your gauge pages, units and appearance settings are stored on the device only. We receive nothing.</p>
-    <p>Two exceptions, both under your control:</p>
-    <ul>
-      <li><strong>App updates.</strong> The app checks for over-the-air updates through Expo Application Services (EAS). That request carries the app version, the update channel and the platform, not your identity.</li>
-      <li><strong>Location.</strong> If you turn on <strong>Background connection</strong>, iOS or Android asks for location permission. The operating system requires it to keep the app's network connection alive for a short time after you switch apps. Your location is not sent to us, stored, or used for anything else. Background connection is off by default.</li>
-    </ul>
-
-    <h2 id="account">2. If you create an account (optional)</h2>
-    <p>Signing in lets you keep settings in sync between your own devices and restore them on a new one. Sign-in options are Apple, Google, email link and email + password. Authentication and storage are provided by Supabase, hosted in <span class="confirm">region to confirm</span>.</p>
-    <p>What is stored with your account:</p>
-    <ul>
-      <li>Your email address, and a display name and avatar if you add them. Avatars are stored in a bucket that is readable by anyone who has the image's URL.</li>
-      <li>Your synced settings: gauge pages, units, appearance, connection profiles (the names and network addresses of your boat's gateways), and your boat's pairing record if you pair a boat.</li>
-      <li>Technical records needed to run the account: device identifiers the app generates (not the phone's hardware ID), the keys used for encrypted remote viewing, and timestamps.</li>
-    </ul>
-    <p>You can delete your account from the app under <strong>Account</strong>. Deletion removes your account and synced data; backups expire within <span class="confirm">30 days (confirm against Supabase backup retention)</span>.</p>
-
-    <h2 id="remote">3. Remote viewing (optional)</h2>
-    <p>If you install the Aelos Station plugin on your boat's Signal K server and pair it to your account, you can view your boat's instruments when you are away from it. Instrument data travels from the boat to your phone through a relay server we operate. The data is encrypted on the boat with keys only your devices hold; the relay forwards it and cannot read it. The relay sees the connection metadata it needs to route traffic (your account's device identifiers, the boat's identifier, connection times and IP addresses).</p>
-
-    <h2 id="reports">4. Problem reports and feedback (optional)</h2>
-    <p>The app has a <strong>Report a problem</strong> form. You choose whether to attach diagnostics; the form lists exactly what is included before you decide. Diagnostics may contain:</p>
-    <ul>
-      <li>App version, update ID and release channel; device model and OS version.</li>
-      <li>Connection events, message counts per data source, recent app errors and the screens you visited.</li>
-      <li>Your connection setup with names, addresses and boat identifiers removed.</li>
-      <li>Logs that can include <strong>your boat's position</strong> and <strong>network details</strong> (such as gateway addresses).</li>
-      <li>A screenshot, if you add one.</li>
-    </ul>
-    <p>Reports are stored with Supabase and copied into a private issue tracker we use to fix bugs. Any attached diagnostics are deleted 90 days after submission. Reports without diagnostics contain only the text you typed, your email if you are signed in, and the app version.</p>
-
-    <h2 id="never">5. What we do not do</h2>
-    <ul>
-      <li>No advertising, no advertising identifiers, no tracking across other apps or websites.</li>
-      <li>No analytics SDK. We do not record how you use the app except through a problem report you choose to send.</li>
-      <li>No selling or sharing of personal data with third parties for their own purposes.</li>
-      <li>Instrument data is never sent to us by default. It leaves your device only through remote viewing (encrypted, to you) or a problem report (at your choice).</li>
-    </ul>
-
-    <h2 id="providers">6. Service providers</h2>
-    <table>
-      <thead><tr><th>Provider</th><th>Purpose</th><th>Data</th></tr></thead>
-      <tbody>
-        <tr><td>Supabase</td><td>Accounts, synced settings, feedback storage, pairing</td><td>As described in sections 2 and 4</td></tr>
-        <tr><td>Expo Application Services</td><td>Over-the-air app updates</td><td>App version, channel, platform</td></tr>
-        <tr><td>Fly.io</td><td>Hosts the remote-viewing relay</td><td>Encrypted instrument frames, connection metadata</td></tr>
-        <tr><td>Apple / Google</td><td>Sign in with Apple / Google (only if you choose them)</td><td>Your identity token from that provider</td></tr>
-        <tr><td>GitHub</td><td>Private issue tracker for problem reports</td><td>Report text and attached diagnostics</td></tr>
-      </tbody>
-    </table>
-
-    <h2 id="children">7. Children</h2>
-    <p>Aelos is not directed at children under 13 and we do not knowingly collect data from them.</p>
-
-    <h2 id="rights">8. Your rights</h2>
-    <p>You can see and change your synced settings in the app, delete your account in the app, and email us at <a href="mailto:privacy@peloruslabs.co">privacy@peloruslabs.co</a> to ask what we hold about you or to have it removed. EU and UK users have the rights described in the GDPR; California residents have the rights described in the CCPA. We do not sell personal information.</p>
-
-    <h2 id="changes">9. Changes</h2>
-    <p>We will post changes here and update the effective date. Material changes will be announced in the app.</p>
-  </article>
-</div>
-
 </main>
-
-<footer>
-  <div class="wrap">
-    <div>
-      <p class="legal">Pelorus Labs LLC</p>
-      <p>Seattle, Washington, USA</p>
-      <p>&copy; 2026 Pelorus Labs LLC. All rights reserved.</p>
-    </div>
-    <nav aria-label="Footer">
-      <a href="https://aelos.app">Aelos</a>
-      <a href="/support">Support</a>
-      <a href="/privacy">Privacy</a>
-      <a href="mailto:support@peloruslabs.co">Contact</a>
-    </nav>
-  </div>
-</footer>
 </body>
 </html>

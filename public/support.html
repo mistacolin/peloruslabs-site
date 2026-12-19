@@ -3,139 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aelos Support | Pelorus Labs</title>
-<meta name="description" content="Get help with Aelos: how to contact us, which gateways work, where to find settings, and what the app needs to run.">
+<title>Aelos support has moved to aelos.app | Pelorus Labs</title>
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#080b0f">
-<link rel="canonical" href="https://peloruslabs.co/support">
+<link rel="canonical" href="https://aelos.app/support">
+<script>location.replace('https://aelos.app/support' + location.hash);</script>
+<meta http-equiv="refresh" content="0; url=https://aelos.app/support">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <script src="/js/theme.js"></script>
 <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-
-<header class="masthead">
-  <div class="wrap">
-    <a class="brand" href="/" aria-label="Pelorus Labs home">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10.25" stroke="#c5cdd3" stroke-width="1.5"/><path d="M12 12 18.2 4.6" stroke="#f2df00" stroke-width="1.75" stroke-linecap="round"/><circle cx="12" cy="12" r="1.75" fill="#f2df00"/></svg>
-      <span>Pelorus Labs</span>
-    </a>
-    <nav aria-label="Main">
-      <a href="https://aelos.app">Aelos</a>
-      <a href="/support" aria-current="page">Support</a>
-      <a href="/privacy">Privacy</a>
-    </nav>
-  </div>
-</header>
-
 <main id="main">
-
 <section class="pagehead">
   <div class="wrap">
-    <p class="label">Aelos support</p>
-    <h1>How can we help?</h1>
-    <p class="lede">Aelos is made by a small team, and support email is read by the people who build the app. Tell us about your boat and your gateway and we will get you sorted.</p>
+    <p class="label">Pelorus Labs</p>
+    <h1>Aelos support lives at aelos.app</h1>
+    <p class="lede">You should be taken there automatically. If not, go to <a href="https://aelos.app/support">aelos.app/support</a>.</p>
   </div>
 </section>
-
-<div class="wrap doc">
-  <aside>
-    <p class="label">On this page</p>
-    <ol>
-      <li><a href="#contact">Contact us</a></li>
-      <li><a href="#gateways">Which gateways work</a></li>
-      <li><a href="#faq">Common questions</a></li>
-      <li><a href="#requirements">Requirements</a></li>
-      <li><a href="#delete-account">Delete your account</a></li>
-    </ol>
-  </aside>
-
-  <article class="prose">
-    <h2 id="contact">Contact us</h2>
-    <div class="contact-card">
-      <span class="label">Email</span><br>
-      <a href="mailto:support@peloruslabs.co">support@peloruslabs.co</a>
-      <p>It helps to include your phone or tablet model, the make of your gateway, and what you expected to see.</p>
-    </div>
-    <p>You can also write to us from inside the app: tap the gear icon at the top of the Gauges screen to open <strong>Settings</strong>, then choose <strong>Send feedback</strong>. You can attach diagnostics to a report, and the form lists exactly what is included before you send it.</p>
-
-    <h2 id="gateways">Which gateways work</h2>
-    <p>Aelos reads instrument data from a device on your boat's Wi-Fi network. It supports three kinds of source:</p>
-    <table>
-      <thead><tr><th>Source</th><th>How it connects</th><th>Example</th></tr></thead>
-      <tbody>
-        <tr><td>NMEA 0183</td><td>Over Wi-Fi, by TCP or UDP</td><td>Most Wi-Fi multiplexers and gateways</td></tr>
-        <tr><td>NMEA 2000</td><td>Through a Wi-Fi gateway on the backbone</td><td>Yacht Devices YDWG-02</td></tr>
-        <tr><td>Signal K</td><td>A Signal K server on the boat's network</td><td>Victron Cerbo GX</td></tr>
-      </tbody>
-    </table>
-    <p>Several sources can feed the same display at once. If two of them report the same reading, Aelos picks the best one. If your gateway is not listed and shares NMEA 0183 over TCP or UDP, it will very likely work: add it as a connection with its address and port.</p>
-
-    <h2 id="faq">Common questions</h2>
-
-    <details>
-      <summary>Where are the settings?</summary>
-      <p>Tap the gear icon at the top of the Gauges screen. Settings holds appearance (light, dark and night mode), units, your connections, and your account if you choose to sign in.</p>
-    </details>
-    <details>
-      <summary>How do I connect to my boat?</summary>
-      <p>Join your phone or tablet to the same Wi-Fi network as your gateway, then open <strong>Settings</strong> and add a connection. You will need the gateway's network address and port, which are shown in the gateway's own setup page or manual.</p>
-    </details>
-    <details>
-      <summary>My gauges show dashes or say the data is stale. What is wrong?</summary>
-      <p>Aelos shows a reading as stale when no fresh data has arrived for it, so that an old number is never mistaken for a live one. Check that your device is still on the boat's Wi-Fi, that the instruments are powered on, and that the connection in Settings shows as connected. Some gateways limit how many devices can join at once.</p>
-    </details>
-    <details>
-      <summary>How do I change or add gauges?</summary>
-      <p>Tap the pencil icon at the top of the Gauges screen to enter edit mode. Tap an empty cell to add a gauge, or tap an existing gauge to change what it shows.</p>
-    </details>
-    <details>
-      <summary>Do I need an account or an internet connection?</summary>
-      <p>No. Everything works on the boat with no account and no internet. Signing in is optional and adds settings sync between your own devices.</p>
-    </details>
-    <details>
-      <summary>Which autopilots can Aelos control?</summary>
-      <p>Raymarine Evolution pilots through an NMEA 2000 Wi-Fi gateway, and pilots driven through a Signal K server. Autopilot control is off until you turn it on for a connection. Always keep a proper watch, and know where your pilot's own Standby control is.</p>
-    </details>
-    <details>
-      <summary>Can I see my instruments when I am away from the boat?</summary>
-      <p>Yes, if your boat runs a Signal K server. Install the free Aelos Station plugin on the server and pair it to your account. The data is encrypted on the boat and can only be read by your own devices.</p>
-    </details>
-    <details>
-      <summary>Is Aelos a substitute for my boat's instruments?</summary>
-      <p>No. Aelos is an aid that repeats data from your boat's network. Do not rely on it as your only source of navigation or safety information.</p>
-    </details>
-
-    <h2 id="requirements">Requirements</h2>
-    <ul>
-      <li><strong>iPhone and iPad:</strong> iOS 17 or iPadOS 17, or later.</li>
-      <li><strong>Android:</strong> Android 10 or later, on phones and tablets.</li>
-      <li><strong>On the boat:</strong> a Wi-Fi gateway or server that shares your instrument data (see <a href="#gateways">which gateways work</a>).</li>
-      <li><strong>Internet:</strong> not needed on the boat. Needed only for optional sign-in, settings sync and remote viewing.</li>
-    </ul>
-
-    <h2 id="delete-account">Delete your account</h2>
-    <p>If you created an account, you can delete it in the app: open <strong>Settings</strong>, then <strong>Account</strong>. Deleting it removes your account and your synced data. If you cannot reach the app, email <a href="mailto:privacy@peloruslabs.co">privacy@peloruslabs.co</a> from the address on the account and we will delete it for you. The <a href="/privacy">privacy policy</a> describes what is stored.</p>
-  </article>
-</div>
-
 </main>
-
-<footer>
-  <div class="wrap">
-    <div>
-      <p class="legal">Pelorus Labs LLC</p>
-      <p>Seattle, Washington, USA</p>
-      <p>&copy; 2026 Pelorus Labs LLC. All rights reserved.</p>
-    </div>
-    <nav aria-label="Footer">
-      <a href="https://aelos.app">Aelos</a>
-      <a href="/support">Support</a>
-      <a href="/privacy">Privacy</a>
-      <a href="mailto:support@peloruslabs.co">Contact</a>
-    </nav>
-  </div>
-</footer>
 </body>
 </html>

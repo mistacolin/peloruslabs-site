@@ -4,10 +4,10 @@ The public website for Pelorus Labs LLC. It is about the company; the product st
 
 | URL | File | Used as |
 |---|---|---|
-| `/` | `public/index.html` | Marketing URL (App Store Connect, Play Console) |
+| `/` | `public/index.html` | Company home page |
 | `/aelos` | `public/aelos.html` | Redirect stub to https://aelos.app |
-| `/privacy` | `public/privacy.html` | Privacy URL |
-| `/support` | `public/support.html` | Support URL |
+| `/privacy` | `public/privacy.html` | Redirect stub to https://aelos.app/privacy |
+| `/support` | `public/support.html` | Redirect stub to https://aelos.app/support |
 
 ## Preview locally
 
@@ -24,11 +24,10 @@ GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`
 ## To do before go-live
 
 - [x] `support@` and `privacy@` receive mail (confirmed 2026-12-19).
-- [ ] **Privacy policy placeholders.** Three values are highlighted in yellow on `/privacy` (search `class="confirm"`): effective date, Supabase region, backup retention.
-- [ ] Copy review of the home, privacy and support pages.
+- [ ] Copy review of the home page.
 - [x] Point the `peloruslabs.co` web records (apex A records and `www`) at GitHub Pages. Leave every mail record exactly as it is.
 - [x] Set the custom domain on the repo, wait for the certificate, turn on "Enforce HTTPS".
-- [ ] Confirm `https://peloruslabs.co`, `/privacy` and `/support` load over HTTPS, then enter the three URLs in App Store Connect and Play Console.
+- [ ] The store listing URLs are on aelos.app (`/`, `/privacy`, `/support`); see the `aelos-site` repo. Nothing on this site goes into App Store Connect or Play Console.
 
 ## To do at app release
 
@@ -38,5 +37,5 @@ GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`
 
 - No em dashes in copy (house rule from the Aelos store listing).
 - The company is Pelorus Labs LLC. The app is Aelos; never call the app "Pelorus".
-- `public/privacy.html` mirrors `docs/store/privacy-policy.md` in the Aelos repo, and its "what we collect" content must match `docs/store/privacy-forms.md`. Change them together.
+- The Aelos privacy policy and support page live on aelos.app. `/privacy` and `/support` here only redirect.
 - Fonts are Geist and Geist Mono (SIL Open Font License), the same faces the app uses.
