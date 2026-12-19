@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pelorus Labs: software for sailors</title>
+<meta name="description" content="Pelorus Labs LLC is a Washington company that designs and builds software for sailors. We make Aelos, an instrument display for sailboats.">
+<meta name="theme-color" content="#080b0f">
+<link rel="canonical" href="https://peloruslabs.co/">
+<meta property="og:title" content="Pelorus Labs: software for sailors">
+<meta property="og:description" content="A Washington company that designs and builds software for sailors. Makers of Aelos.">
+<meta property="og:url" content="https://peloruslabs.co/">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="preload" href="/fonts/Geist-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Pelorus Labs home">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10.25" stroke="#c5cdd3" stroke-width="1.5"/><path d="M12 12 18.2 4.6" stroke="#f2df00" stroke-width="1.75" stroke-linecap="round"/><circle cx="12" cy="12" r="1.75" fill="#f2df00"/></svg>
+      <span>Pelorus Labs</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="/aelos">Aelos</a>
+      <a href="/support">Support</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="wrap">
+    <div class="rise">
+      <p class="label">Pelorus Labs LLC <b>/</b> Seattle, Washington</p>
+      <h1>Software for <em>sailors.</em></h1>
+      <p class="lede">We design and build instruments for the boats we sail. Our first product is Aelos, an instrument display for sailboats.</p>
+      <div class="actions">
+        <a class="cta" href="/aelos">Meet Aelos</a>
+        <a class="cta ghost" href="#contact">Contact</a>
+      </div>
+    </div>
+
+    <svg class="pelorus" viewBox="0 0 520 520" role="img" aria-label="A pelorus: a ring marked in degrees with a sighting vane">
+      <circle class="ring" cx="260" cy="260" r="250"/>
+      <circle class="ring" cx="260" cy="260" r="150"/>
+      <!-- 72 minor and 12 major ticks, drawn as dashes on a circle -->
+      <circle class="minor" cx="260" cy="260" r="200" transform="rotate(-90.17 260 260)"/>
+      <circle class="major" cx="260" cy="260" r="200" transform="rotate(-90.34 260 260)"/>
+      <!-- port and starboard close-hauled sectors, as on a wind instrument -->
+      <path class="port" d="M 160 86.8 A 200 200 0 0 0 86.8 160"/>
+      <path class="stbd" d="M 360 86.8 A 200 200 0 0 1 433.2 160"/>
+      <text x="260" y="34">000</text>
+      <text x="486" y="261">090</text>
+      <text x="260" y="488">180</text>
+      <text x="34" y="261">270</text>
+      <g class="vane">
+        <line x1="260" y1="410" x2="260" y2="62"/>
+        <rect x="254" y="62" width="12" height="34"/>
+        <rect x="257" y="392" width="6" height="18"/>
+      </g>
+      <circle class="hub" cx="260" cy="260" r="7"/>
+    </svg>
+  </div>
+</section>
+
+<section class="band product" aria-labelledby="aelos-h">
+  <div class="wrap split">
+    <div>
+      <div class="product-id">
+        <img src="/img/aelos-icon.webp" width="56" height="56" alt="Aelos app icon">
+        <div>
+          <div class="name" id="aelos-h">Aelos</div>
+          <div class="sub">Instruments for your sailboat</div>
+        </div>
+      </div>
+      <h2>Your boat's data, on gauges built for the cockpit.</h2>
+      <p class="lede">Aelos turns a phone or tablet into a sailing instrument display. Connect it to the Wi-Fi gateway you already have on board and your wind, depth, speed and heading appear on gauges that are big, calm, and legible in sun and at night.</p>
+      <div class="actions">
+        <a class="cta" href="/aelos">About Aelos</a>
+        <span class="soon">Coming soon to the App Store and Google Play</span>
+      </div>
+    </div>
+    <div class="devices">
+      <div class="phone lift"><img src="/img/aelos-gauges-dark.webp" width="720" height="1600" alt="Aelos on a phone in dark mode: a wind compass showing apparent wind, with depth, speed over ground and speed through water below"></div>
+      <div class="phone"><img src="/img/aelos-gauges-light.webp" width="720" height="1600" loading="lazy" alt="The same Aelos gauge page in light mode"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="how-h">
+  <div class="wrap">
+    <p class="label">How we build</p>
+    <h2 id="how-h">Design-led software for a place where mistakes cost.</h2>
+    <p class="lede">Marine software is usually built by engineers for engineers. We start from the helm: what you need to know, how fast you need to read it, and what happens when the data is wrong.</p>
+    <div class="tiles">
+      <div class="tile">
+        <span class="label"><b>01</b> Legibility</span>
+        <h3>Read it at a glance</h3>
+        <p>Light, dark and a red night mode. Large numerals, steady needles, and smoothing you can tune so gauges stop twitching with every gust.</p>
+      </div>
+      <div class="tile">
+        <span class="label"><b>02</b> Honesty</span>
+        <h3>Stale data looks stale</h3>
+        <p>When a sensor drops out, the display says so. A number that is no longer true is never shown as a confident one.</p>
+      </div>
+      <div class="tile">
+        <span class="label"><b>03</b> Independence</span>
+        <h3>Works with no internet</h3>
+        <p>Everything runs on the boat's own network. No account needed, no ads, no analytics. Your boat's data is yours.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="co-h">
+  <div class="wrap">
+    <p class="label">The company</p>
+    <h2 id="co-h">A small studio on Puget Sound.</h2>
+    <p class="lede">Pelorus Labs LLC is a Washington limited liability company based in Seattle. A pelorus is the sighting ring a navigator uses to take a bearing: a simple, exact tool that tells you where something really is. That is the standard we hold our software to.</p>
+    <dl class="facts">
+      <div><dt>Legal name</dt><dd>Pelorus Labs LLC</dd></div>
+      <div><dt>Based in</dt><dd>Seattle, Washington, USA</dd></div>
+      <div><dt>What we make</dt><dd><a href="/aelos">Aelos</a><small>Instrument display for sailboats, for iPhone, iPad and Android</small></dd></div>
+      <div id="contact"><dt>Contact</dt><dd><a href="mailto:support@peloruslabs.co">support@peloruslabs.co</a><small>Product help, questions and press. See <a href="/support">Support</a> for common answers.</small></dd></div>
+      <div><dt>Privacy</dt><dd><a href="mailto:privacy@peloruslabs.co">privacy@peloruslabs.co</a><small>Read the <a href="/privacy">Aelos privacy policy</a>.</small></dd></div>
+    </dl>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p class="legal">Pelorus Labs LLC</p>
+      <p>Seattle, Washington, USA</p>
+      <p>&copy; 2026 Pelorus Labs LLC. All rights reserved.</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href="/aelos">Aelos</a>
+      <a href="/support">Support</a>
+      <a href="/privacy">Privacy</a>
+      <a href="mailto:support@peloruslabs.co">Contact</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
