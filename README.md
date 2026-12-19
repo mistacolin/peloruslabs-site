@@ -5,9 +5,6 @@ The public website for Pelorus Labs LLC. It is about the company; the product st
 | URL | File | Used as |
 |---|---|---|
 | `/` | `public/index.html` | Company home page |
-| `/aelos` | `public/aelos.html` | Redirect stub to https://aelos.app |
-| `/privacy` | `public/privacy.html` | Redirect stub to https://aelos.app/privacy |
-| `/support` | `public/support.html` | Redirect stub to https://aelos.app/support |
 
 ## Preview locally
 
@@ -15,7 +12,7 @@ The public website for Pelorus Labs LLC. It is about the company; the product st
 node dev.mjs
 ```
 
-Then open http://127.0.0.1:4173. The dev server resolves `/privacy` to `privacy.html` the same way GitHub Pages does.
+Then open http://127.0.0.1:4173. The dev server serves `public/` the same way GitHub Pages does, with `404.html` for unknown paths.
 
 ## Hosting
 
@@ -37,5 +34,5 @@ GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`
 
 - No em dashes in copy (house rule from the Aelos store listing).
 - The company is Pelorus Labs LLC. The app is Aelos; never call the app "Pelorus".
-- The Aelos privacy policy and support page live on aelos.app. `/privacy` and `/support` here only redirect.
+- The Aelos privacy policy and support page live on aelos.app. This site has no privacy or support page of its own; it links to those.
 - Fonts are Geist and Geist Mono (SIL Open Font License), the same faces the app uses.
