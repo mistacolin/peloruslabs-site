@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brizo rose prototype</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+@font-face{font-family:"Geist";src:url("/fonts/Geist-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Geist";src:url("/fonts/Geist-SemiBold.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("/fonts/GeistMono-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+/* Aelos design system, transcribed from ~/Developer/Aelos/src/core/theme/tokens.ts (role tokens per theme)
+   and the gauge handoff CSS (type, radii, labels). Values are copied, not invented. Dark is the default. */
+:root,[data-theme=dark]{
+  --screenBg:#0a0e13; --card:#12171e; --card2:#171d25; --hair:rgba(255,255,255,.07); --hair2:rgba(255,255,255,.12);
+  --borderStrong:#545e68; --num:#f4f7fa; --numDim:#9aa6b2; --textPrimary:#f7f9fa; --textSecondary:#c5cdd3; --textTertiary:#9aa4ad;
+  --accent:#1f93ff; --accentSoft:rgba(31,147,255,.16); --onAccent:#fff; --crit:#f97066; --windTrue:#f59324;
+}
+[data-theme=light]{
+  --screenBg:#e9edf2; --card:#fff; --card2:#f1f4f8; --hair:rgba(16,24,40,.08); --hair2:rgba(16,24,40,.14);
+  --borderStrong:#9aa4ad; --num:#161b22; --numDim:#69727d; --textPrimary:#1a2026; --textSecondary:#3e474f; --textTertiary:#545e68;
+  --accent:#005fd1; --accentSoft:rgba(10,120,240,.14); --onAccent:#fff; --crit:#d92d20; --windTrue:#f59324;
+}
+[data-theme=night]{
+  --screenBg:#070302; --card:#160a07; --card2:#1d0d09; --hair:rgba(255,90,64,.14); --hair2:rgba(255,90,64,.22);
+  --borderStrong:rgba(255,90,64,.34); --num:#ff7257; --numDim:#b8533f; --textPrimary:#ff6f54; --textSecondary:#d65a43; --textTertiary:#a8442f;
+  --accent:#ff5a40; --accentSoft:rgba(255,90,64,.14); --onAccent:#fff; --crit:#ff4d4d; --windTrue:#cf4634;
+}
+:root{
+  /* chart roles mapped onto Aelos roles */
+  --paper:var(--card); --rule:var(--hair2); --ink:var(--num); --ink-2:var(--textTertiary); --ink-3:var(--textTertiary);
+  --wind:var(--windTrue); --wave:var(--accent); --now:var(--num);
+  --ui:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--screenBg);color:var(--textPrimary);font-family:var(--ui);font-size:15px;line-height:1.45;min-height:100vh;-webkit-font-smoothing:antialiased}
+.sheet{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
+.label,.mono{font-family:var(--ui);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--textTertiary)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ctl{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:2px;background:var(--card2);border:1px solid var(--hair);border-radius:10px;padding:3px}
+.tabs button{font:600 13px var(--ui);letter-spacing:.02em;background:transparent;color:var(--textSecondary);border:0;border-radius:7px;padding:7px 12px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--accent);color:var(--onAccent)}
+.tabs button:focus-visible,.play:focus-visible,.peak:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-weight:600;font-size:clamp(30px,5vw,44px);line-height:1.05;margin:22px 0 6px;letter-spacing:-.02em;color:var(--textPrimary)}
+.when{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.say{font-size:clamp(15px,1.9vw,18px);max-width:48em;margin:10px 0 0;color:var(--textSecondary)}
+.say b{font-weight:600;color:var(--textPrimary)}
+.roses{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+.rose,.time,.notes>div,.readcard{background:var(--card);border:1px solid var(--hair);border-radius:22px;padding:16px 16px 12px}
+.rose h2{font:700 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--textTertiary);margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.sw{width:9px;height:9px;border-radius:50%;display:inline-block}
+.rose svg{width:100%;height:auto;display:block;max-width:430px;margin:0 auto}
+.reads{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.reads>div{background:var(--card);border:1px solid var(--hair);border-radius:18px;padding:14px 16px}
+.roses.one{grid-template-columns:1fr}.roses.one #colWave{display:none}.roses.one svg{max-width:560px}
+.minis{grid-column:1/-1;background:var(--card);border:1px solid var(--hair);border-radius:18px;padding:14px 16px}
+.minirow{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.mini{background:var(--card2);border:1px solid var(--hair);border-radius:18px;padding:12px 12px 12px;width:172px;text-align:center}
+.mini svg{width:148px;height:148px;display:block;margin:0 auto 6px}
+.mini .big{font-size:24px}.mini .sub{margin-top:2px;min-height:0}
+.roses.one #miniWave{display:none}.roses.one .mini{display:contents}.roses.one .mini svg{margin:0}.roses.one .minirow{background:var(--card2);border:1px solid var(--hair);border-radius:18px;padding:10px 16px 10px 12px;width:fit-content;align-items:center;gap:16px}
+.read{display:flex;align-items:baseline;gap:8px}
+.big{font-family:var(--mono);font-feature-settings:"tnum";font-size:34px;font-weight:600;line-height:1;letter-spacing:-.02em;color:var(--num)}
+.unit{font-family:var(--ui);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--numDim)}
+.sub{font-family:var(--mono);font-feature-settings:"tnum";font-size:11px;color:var(--textTertiary);margin-top:8px;min-height:1.4em}
+.time{margin-top:14px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.winlab{font-family:var(--mono);font-size:11px;color:var(--textTertiary)}
+.play{font:600 13px var(--ui);letter-spacing:.02em;border:0;border-radius:10px;background:var(--accent);color:var(--onAccent);padding:9px 16px;cursor:pointer;min-width:76px}
+.peak{font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--hair2);border-radius:999px;background:var(--card2);color:var(--textSecondary);padding:6px 11px;cursor:pointer}
+.peak:hover{border-color:var(--borderStrong);color:var(--textPrimary)}
+#strip{width:100%;height:auto;display:block;touch-action:none;cursor:ew-resize;user-select:none}
+input[type=range]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.rscrub{display:block;width:100%;height:auto;touch-action:none;cursor:ew-resize;user-select:none}
+.scrubcard{grid-column:1/-1;background:var(--card);border:1px solid var(--hair);border-radius:18px;padding:8px 12px}
+#scrubMini{max-width:372px;margin-top:10px}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px;font-size:13.5px;color:var(--textSecondary)}
+.notes>div{border-radius:18px}
+.notes h3{font:700 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--textTertiary);margin:0 0 8px}
+.notes p{margin:0 0 6px}
+details{margin-top:14px;font-size:13px;background:var(--card);border:1px solid var(--hair);border-radius:18px;padding:12px 16px}
+summary{cursor:pointer;font:700 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--textTertiary)}
+table{border-collapse:collapse;margin-top:8px;font-family:var(--mono);font-feature-settings:"tnum";font-size:12px;width:100%;color:var(--textSecondary)}
+th,td{text-align:right;padding:4px 8px;border-bottom:1px solid var(--hair)}
+th{font:700 10px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--textTertiary)}
+th:first-child,td:first-child{text-align:left}
+.warn{margin-top:16px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--textTertiary);text-align:center}
+svg text{font-family:var(--mono);font-feature-settings:"tnum"}
+@media (max-width:760px){.roses{grid-template-columns:1fr}.reads{grid-template-columns:1fr 1fr;gap:8px}.big{font-size:28px}.notes{grid-template-columns:1fr}.sheet{padding:10px 8px 32px}.rose,.time{border-radius:18px;padding:12px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="sheet"><div>
+  <header>
+    <div class="mono">Brizo &middot; anchorage rose &middot; prototype</div>
+    <div class="ctl">
+      <div class="tabs" id="themes" role="group" aria-label="Theme"><button data-t="dark">Dark</button><button data-t="light">Light</button><button data-t="night">Night</button></div>
+      <div class="tabs" id="views" role="group" aria-label="Layout"><button data-v="two">Two roses</button><button data-v="one">One rose</button></div>
+      <div class="tabs" id="tabs" role="group" aria-label="Anchorage"></div>
+    </div>
+  </header>
+
+  <h1 id="place"></h1>
+  <div class="when" id="when"></div>
+  <div class="warn" style="text-align:left;margin-top:8px">Snapshot of the forecast run on 11 December 2026. Not a live forecast.</div>
+  <p class="say" id="say"></p>
+
+  <div class="roses" id="roses">
+    <div class="rose" id="colWind">
+      <h2 id="h2Wind"><span class="sw" style="background:var(--wind)"></span>Wind in the anchorage</h2>
+      <svg id="roseWind" viewBox="-200 -200 400 400" role="img" aria-label="Wind rose"></svg>
+    </div>
+    <div class="rose" id="colWave">
+      <h2><span class="sw" style="background:var(--wave)"></span>Sea state in the anchorage</h2>
+      <svg id="roseWave" viewBox="-200 -200 400 400" role="img" aria-label="Wave rose"></svg>
+    </div>
+    <div class="scrubcard"><svg class="rscrub" id="scrubBig" data-w="900" role="img" aria-label="Timeline scrubber"></svg></div>
+    <div class="reads">
+      <div><div class="read"><span class="sw" style="background:var(--wind)"></span><span class="big" id="wBig"></span><span class="unit">kt in the anchorage</span></div><div class="sub" id="wSub"></div></div>
+      <div><div class="read"><span class="sw" style="background:var(--wave)"></span><span class="big" id="hBig"></span><span class="unit">ft wave height</span></div><div class="sub" id="hSub"></div></div>
+    </div>
+    <div class="minis">
+      <div class="label">Phone size</div>
+      <div class="minirow">
+        <div class="mini"><svg id="miniWind" role="img" aria-label="Small wind rose"></svg><div><span class="big" id="mwBig"></span> <span class="unit">kt</span><div class="sub" id="mwSub"></div></div></div>
+        <div class="mini"><svg id="miniWave" role="img" aria-label="Small sea state rose"></svg><div><span class="big" id="mhBig"></span> <span class="unit">ft</span><div class="sub" id="mhSub"></div></div></div>
+      </div>
+      <svg class="rscrub" id="scrubMini" data-w="372" role="img" aria-label="Timeline scrubber, phone size"></svg>
+    </div>
+  </div>
+
+  <div class="time">
+    <div class="bar">
+      <button class="play" id="play" aria-pressed="false">Play</button>
+      <span class="mono">Window</span>
+      <div class="tabs" id="wins" role="group" aria-label="Forecast window"><button data-w="12">12 h</button><button data-w="24">24 h</button><button data-w="48">48 h</button></div>
+      <span class="winlab" id="winlab"></span>
+      <span class="mono" style="margin-left:auto">Peak in window</span>
+      <button class="peak" id="peakW"></button>
+      <button class="peak" id="peakH"></button>
+    </div>
+    <svg id="strip" viewBox="0 -40 1000 320" role="img" aria-label="48 hour timeline of wind and sea state"></svg>
+    <input type="range" id="scrub" min="0" max="48" step="1" value="0" aria-label="Forecast hour">
+  </div>
+
+  <div class="notes">
+    <div><h3>How to read it</h3>
+      <p>The solid shape is this hour. It reaches toward where the wind comes from, as far as its strength in the anchorage, and it is wider when the direction is less certain. Where the land shelters you, the shape is cut short.</p>
+      <p>The lighter shape behind it is the strongest it gets from each direction over the window you pick on the timeline (drag its two handles, or use the buttons). On the chart below, the lighter area is exposed water and the bold line is the anchorage. Where they meet, the anchorage is giving no protection from that direction.</p></div>
+    <div><h3>Where the numbers come from</h3>
+      <p id="src"></p>
+      <p>Wind in the anchorage: exposed wind times a windbreak rule from terrain height and tree height. Sea state: exposed wind over the open-water distance in each direction. It is local wind waves only for now.</p></div>
+    <div><h3>What it cannot do yet</h3>
+      <p>Both models are untuned first passes. The pale bar at the tip is a rough range from the spike checks, and the width of the shape is an assumed direction error (about 20 degrees, more in light air). Neither is a measured uncertainty.</p>
+      <p>No swell, no waves bending around points, no tide, no gust shelter, no breakwaters. No night valley (katabatic) winds, which could make the anchorage windier than exposed water.</p></div>
+  </div>
+
+  <details><summary>Hourly table</summary><div id="tbl"></div></details>
+  <div class="warn">Research prototype. Not for navigation or anchoring decisions.</div>
+</div></div>
+
+<script>
+const DATA = {"run_utc":"2026-12-11T12:00Z","built_utc":"2026-12-11T17:15Z","wave_params":{"hs_coef":0.0413,"tp_coef":0.751,"hs_full":211.5,"tp_full":239.8},"places":[{"id":"blakely_harbor","name":"Blakely Harbor","water_cell_km":1.8,"shelter":[0.38,0.377,0.369,0.362,0.367,0.389,0.445,0.651,0.842,1.0,1.0,1.0,0.874,0.679,0.473,0.399,0.398,0.408,0.41,0.405,0.4,0.396,0.391,0.376,0.365,0.383,0.456,0.543,0.669,0.604,0.519,0.371,0.37,0.372,0.375,0.378],"fetch_m":[250,266,290,335,1213,2109,3067,4119,4613,4868,4858,4582,4070,3080,1935,1099,466,179,175,174,180,191,211,242,285,322,354,374,384,383,370,348,318,286,258,246],"hours":[{"t":"2026-12-11T12:00Z","ws":4.96,"wd":189.0,"gust":5.46},{"t":"2026-12-11T13:00Z","ws":5.64,"wd":183.0,"gust":5.72},{"t":"2026-12-11T14:00Z","ws":5.13,"wd":198.0,"gust":5.32},{"t":"2026-12-11T15:00Z","ws":4.85,"wd":218.0,"gust":5.45},{"t":"2026-12-11T16:00Z","ws":5.66,"wd":229.0,"gust":7.22},{"t":"2026-12-11T17:00Z","ws":4.89,"wd":261.0,"gust":5.78},{"t":"2026-12-11T18:00Z","ws":3.36,"wd":226.0,"gust":3.4},{"t":"2026-12-11T19:00Z","ws":3.3,"wd":174.0,"gust":3.33},{"t":"2026-12-11T20:00Z","ws":4.45,"wd":169.0,"gust":4.48},{"t":"2026-12-11T21:00Z","ws":4.72,"wd":183.0,"gust":4.8},{"t":"2026-12-11T22:00Z","ws":2.47,"wd":201.0,"gust":2.99},{"t":"2026-12-11T23:00Z","ws":0.9,"wd":235.0,"gust":2.56},{"t":"2026-12-12T00:00Z","ws":1.29,"wd":347.0,"gust":2.93},{"t":"2026-12-12T01:00Z","ws":2.89,"wd":0.0,"gust":4.63},{"t":"2026-12-12T02:00Z","ws":3.39,"wd":25.0,"gust":3.58},{"t":"2026-12-12T03:00Z","ws":3.93,"wd":71.0,"gust":3.92},{"t":"2026-12-12T04:00Z","ws":3.6,"wd":77.0,"gust":3.61},{"t":"2026-12-12T05:00Z","ws":3.1,"wd":79.0,"gust":3.08},{"t":"2026-12-12T06:00Z","ws":2.67,"wd":90.0,"gust":2.64},{"t":"2026-12-12T07:00Z","ws":2.07,"wd":102.0,"gust":2.06},{"t":"2026-12-12T08:00Z","ws":1.28,"wd":115.0,"gust":1.28},{"t":"2026-12-12T09:00Z","ws":0.34,"wd":145.0,"gust":0.38},{"t":"2026-12-12T10:00Z","ws":0.57,"wd":267.0,"gust":0.62},{"t":"2026-12-12T11:00Z","ws":2.32,"wd":235.0,"gust":2.31},{"t":"2026-12-12T12:00Z","ws":3.07,"wd":224.0,"gust":3.06},{"t":"2026-12-12T13:00Z","ws":3.4,"wd":213.0,"gust":3.49},{"t":"2026-12-12T14:00Z","ws":3.8,"wd":208.0,"gust":4.05},{"t":"2026-12-12T15:00Z","ws":3.73,"wd":204.0,"gust":4.04},{"t":"2026-12-12T16:00Z","ws":3.81,"wd":200.0,"gust":4.56},{"t":"2026-12-12T17:00Z","ws":4.1,"wd":198.0,"gust":5.04},{"t":"2026-12-12T18:00Z","ws":4.87,"wd":195.0,"gust":6.19},{"t":"2026-12-12T19:00Z","ws":5.23,"wd":194.0,"gust":6.44},{"t":"2026-12-12T20:00Z","ws":4.74,"wd":189.0,"gust":6.05},{"t":"2026-12-12T21:00Z","ws":4.65,"wd":190.0,"gust":5.24},{"t":"2026-12-12T22:00Z","ws":4.49,"wd":198.0,"gust":5.27},{"t":"2026-12-12T23:00Z","ws":4.7,"wd":205.0,"gust":6.4},{"t":"2026-12-13T00:00Z","ws":4.58,"wd":193.0,"gust":6.33},{"t":"2026-12-13T01:00Z","ws":5.92,"wd":188.0,"gust":7.37},{"t":"2026-12-13T02:00Z","ws":6.56,"wd":189.0,"gust":7.66},{"t":"2026-12-13T03:00Z","ws":7.17,"wd":191.0,"gust":9.34},{"t":"2026-12-13T04:00Z","ws":7.62,"wd":188.0,"gust":10.25},{"t":"2026-12-13T05:00Z","ws":8.56,"wd":193.0,"gust":11.94},{"t":"2026-12-13T06:00Z","ws":9.26,"wd":195.0,"gust":12.75},{"t":"2026-12-13T07:00Z","ws":10.02,"wd":193.0,"gust":13.61},{"t":"2026-12-13T08:00Z","ws":10.58,"wd":192.0,"gust":14.0},{"t":"2026-12-13T09:00Z","ws":11.14,"wd":190.0,"gust":14.7},{"t":"2026-12-13T10:00Z","ws":11.6,"wd":192.0,"gust":15.31},{"t":"2026-12-13T11:00Z","ws":12.37,"wd":193.0,"gust":16.07},{"t":"2026-12-13T12:00Z","ws":11.85,"wd":191.0,"gust":15.27}],"exposed_fetch_m":[13748,14856,15404,15390,14965,13547,10686,8584,8095,8055,8362,8532,8019,7298,6534,5768,4925,3933,2872,1849,710,723,771,869,1006,1100,1177,1251,1326,1411,1624,1858,3735,7244,10017,12092]},{"id":"liberty_bay","name":"Liberty Bay","water_cell_km":6.4,"shelter":[0.903,0.847,0.8,0.675,0.584,0.556,0.559,0.574,0.605,0.68,0.812,0.929,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.966,0.912,0.829,0.723,0.616,0.585,0.689,0.85,0.931,0.896,0.835,0.823,0.894,0.955,1.0,0.927],"fetch_m":[895,820,733,642,546,467,455,455,482,580,780,1029,1305,1554,1761,1900,1981,1980,1897,1696,1464,1296,1150,1040,982,936,907,892,888,898,920,984,1014,1017,999,959],"hours":[{"t":"2026-12-11T12:00Z","ws":2.46,"wd":167.0,"gust":3.03},{"t":"2026-12-11T13:00Z","ws":2.92,"wd":151.0,"gust":3.65},{"t":"2026-12-11T14:00Z","ws":3.42,"wd":176.0,"gust":3.82},{"t":"2026-12-11T15:00Z","ws":3.62,"wd":193.0,"gust":3.82},{"t":"2026-12-11T16:00Z","ws":3.48,"wd":253.0,"gust":5.53},{"t":"2026-12-11T17:00Z","ws":4.61,"wd":286.0,"gust":6.9},{"t":"2026-12-11T18:00Z","ws":2.71,"wd":226.0,"gust":3.4},{"t":"2026-12-11T19:00Z","ws":2.01,"wd":169.0,"gust":2.2},{"t":"2026-12-11T20:00Z","ws":2.88,"wd":168.0,"gust":3.1},{"t":"2026-12-11T21:00Z","ws":2.3,"wd":195.0,"gust":2.36},{"t":"2026-12-11T22:00Z","ws":1.31,"wd":202.0,"gust":2.74},{"t":"2026-12-11T23:00Z","ws":0.16,"wd":256.0,"gust":2.31},{"t":"2026-12-12T00:00Z","ws":0.63,"wd":71.0,"gust":3.55},{"t":"2026-12-12T01:00Z","ws":1.76,"wd":18.0,"gust":5.63},{"t":"2026-12-12T02:00Z","ws":3.22,"wd":7.0,"gust":4.45},{"t":"2026-12-12T03:00Z","ws":2.22,"wd":56.0,"gust":3.67},{"t":"2026-12-12T04:00Z","ws":2.04,"wd":75.0,"gust":3.05},{"t":"2026-12-12T05:00Z","ws":2.09,"wd":76.0,"gust":2.27},{"t":"2026-12-12T06:00Z","ws":1.11,"wd":98.0,"gust":1.33},{"t":"2026-12-12T07:00Z","ws":0.28,"wd":161.0,"gust":0.75},{"t":"2026-12-12T08:00Z","ws":1.09,"wd":288.0,"gust":1.03},{"t":"2026-12-12T09:00Z","ws":1.44,"wd":283.0,"gust":1.45},{"t":"2026-12-12T10:00Z","ws":0.98,"wd":305.0,"gust":0.94},{"t":"2026-12-12T11:00Z","ws":0.47,"wd":292.0,"gust":0.5},{"t":"2026-12-12T12:00Z","ws":1.11,"wd":223.0,"gust":1.12},{"t":"2026-12-12T13:00Z","ws":2.23,"wd":199.0,"gust":2.49},{"t":"2026-12-12T14:00Z","ws":2.44,"wd":197.0,"gust":3.11},{"t":"2026-12-12T15:00Z","ws":2.68,"wd":190.0,"gust":3.98},{"t":"2026-12-12T16:00Z","ws":2.78,"wd":184.0,"gust":4.56},{"t":"2026-12-12T17:00Z","ws":3.23,"wd":188.0,"gust":5.48},{"t":"2026-12-12T18:00Z","ws":4.11,"wd":192.0,"gust":6.32},{"t":"2026-12-12T19:00Z","ws":4.05,"wd":189.0,"gust":6.19},{"t":"2026-12-12T20:00Z","ws":4.08,"wd":186.0,"gust":5.67},{"t":"2026-12-12T21:00Z","ws":3.67,"wd":184.0,"gust":4.74},{"t":"2026-12-12T22:00Z","ws":3.6,"wd":187.0,"gust":4.83},{"t":"2026-12-12T23:00Z","ws":3.83,"wd":193.0,"gust":5.65},{"t":"2026-12-13T00:00Z","ws":3.2,"wd":163.0,"gust":5.89},{"t":"2026-12-13T01:00Z","ws":4.24,"wd":168.0,"gust":6.75},{"t":"2026-12-13T02:00Z","ws":4.74,"wd":178.0,"gust":7.72},{"t":"2026-12-13T03:00Z","ws":6.28,"wd":183.0,"gust":10.65},{"t":"2026-12-13T04:00Z","ws":6.53,"wd":185.0,"gust":11.0},{"t":"2026-12-13T05:00Z","ws":7.22,"wd":192.0,"gust":12.5},{"t":"2026-12-13T06:00Z","ws":7.51,"wd":193.0,"gust":12.25},{"t":"2026-12-13T07:00Z","ws":8.09,"wd":191.0,"gust":13.67},{"t":"2026-12-13T08:00Z","ws":8.37,"wd":192.0,"gust":14.68},{"t":"2026-12-13T09:00Z","ws":9.29,"wd":190.0,"gust":15.08},{"t":"2026-12-13T10:00Z","ws":10.04,"wd":190.0,"gust":15.62},{"t":"2026-12-13T11:00Z","ws":10.01,"wd":187.0,"gust":15.38},{"t":"2026-12-13T12:00Z","ws":9.35,"wd":186.0,"gust":14.27}],"exposed_fetch_m":[2108,2140,2209,2276,2298,2408,2623,2762,2847,2892,2887,2774,3021,3222,3411,3530,3566,3528,3380,3127,2791,2273,1716,1360,1100,992,942,946,997,1112,1298,1551,1759,1915,2032,2101]}]};
+const KT = 1.94384, G = 9.81, NS = "http://www.w3.org/2000/svg";
+const P = DATA.wave_params;
+// rough ranges from the spike checks (shelter rule read high at Blakely Harbor; wave model read 20 to 40% high)
+const WIND_RANGE = [0.6, 1.15], WAVE_RANGE = [0.6, 1.0];
+const COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const TZ = "America/Los_Angeles";
+
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const $ = id => document.getElementById(id);
+const compass = d => COMPASS[Math.round(d / 22.5) % 16];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function interp(arr, deg) { const x = ((deg % 360) + 360) % 360 / 10, i = Math.floor(x) % 36, f = x - Math.floor(x); return arr[i] * (1 - f) + arr[(i + 1) % 36] * f; }
+function grow(u10, fetch) {
+  const u = Math.max(u10, 0.1), us = Math.sqrt(0.001 * (1.1 + 0.035 * u)) * u, x = G * fetch / (us * us);
+  return { hs: Math.min(P.hs_coef * Math.sqrt(x), P.hs_full) * us * us / G, tp: Math.min(P.tp_coef * Math.cbrt(x), P.tp_full) * us / G };
+}
+// everything derived for one place
+function derive(p) {
+  return p.hours.map(h => {
+    const f = interp(p.shelter, h.wd), w = grow(h.ws, interp(p.fetch_m, h.wd));
+    return { t: new Date(h.t.replace("Z", ":00Z")), hsx: grow(h.ws, interp(p.exposed_fetch_m, h.wd)).hs, out: h.ws * KT, gust: h.gust * KT, wd: h.wd, f, at: h.ws * KT * f, hs: w.hs, tp: w.tp, ws: h.ws };
+  });
+}
+const places = DATA.places.map(p => ({ ...p, h: derive(p) }));
+const nice = (v, step) => Math.ceil(v / step) * step;
+const WMAX = nice(Math.max(...places.flatMap(p => p.h.map(h => h.out))) * 1.05, 5);
+// SI inside, feet only at display
+const FT = 3.28084, ft = m => (m * FT).toFixed(1);
+const HFT = nice(Math.max(...places.flatMap(p => p.h.map(h => h.hsx))) * FT * 1.02, 0.5), HMAX = HFT / FT;
+
+let pi = 0, hi = 0, timer = null, w0 = 0, w1 = 48;   // w0..w1 = the forecast window, in hours from the start
+const R0 = 20, R1 = 150;
+const rad = (v, max) => R0 + (R1 - R0) * Math.min(v / max, 1);
+const xy = (deg, r) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)];
+const fmtT = (d, o) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, ...o }).format(d);
+const localHour = d => +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hour12: false }).format(d) % 24;
+
+
+let view = "two", showFp = false;
+const sector = (r0, r1, a0, a1) => { const f = q => q.map(n => n.toFixed(1)).join(","), big = a1 - a0 > 180 ? 1 : 0;
+  return `M${f(xy(a0, r1))}A${r1},${r1} 0 ${big} 1 ${f(xy(a1, r1))}L${f(xy(a1, r0))}A${r0},${r0} 0 ${big} 0 ${f(xy(a0, r0))}Z`; };
+function d3ticks(max, step) { const o = []; for (let t = step; t <= max + 1e-9; t += step) o.push(+t.toFixed(2)); return o; }
+function chip(g, deg, r, s) { const [x, y] = xy(deg, r), w = s.length * 6.4 + 6;
+  g.append(el("rect", { x: x - w / 2, y: y - 7, width: w, height: 13, fill: css("--paper"), opacity: .85 }));
+  g.append(el("text", { x, y: y + 3.5, "text-anchor": "middle", "font-size": 10, fill: css("--ink-2") }, s)); }
+// compass frame. c = compact (phone size): heavier strokes, no labels, north only.
+function frame(svg, ro, c) {
+  svg.innerHTML = ""; const half = ro + (c ? 8 : 34); svg.setAttribute("viewBox", `${-half} ${-half} ${2 * half} ${2 * half}`);
+  svg.append(el("circle", { r: ro, fill: "none", stroke: css("--rule"), "stroke-width": c ? 2.5 : 1 }));
+  if (c) svg.append(el("line", { x1: 0, y1: -ro + 9, x2: 0, y2: -ro - 5, stroke: css("--ink"), "stroke-width": 5, "stroke-linecap": "round" }));   // north mark
+  else ["N", "E", "S", "W"].forEach((t, i) => { const [x, y] = xy(i * 90, ro + 18); svg.append(el("text", { x, y: y + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 600, fill: css("--ink") }, t)); });
+}
+// one measure drawn in a ring between z.r0 and z.r1
+function zone(svg, z, c) {
+  const R = v => z.r0 + (z.r1 - z.r0) * Math.min(v / z.max, 1), g = el("g"), labels = el("g");
+  if (z.ticks) for (const t of z.ticks) { g.append(el("circle", { r: R(t), fill: "none", stroke: css("--rule"), "stroke-width": c ? 2 : 1 })); if (!c) chip(labels, 315, R(t), z.fmt(t)); }
+  else { for (const r of [z.r0, z.r1]) g.append(el("circle", { r, fill: "none", stroke: css("--rule"), "stroke-width": c ? 2 : 1 })); if (!c) chip(labels, 315, z.r1, z.fmt(z.max)); }
+  const poly = vals => vals.map((v, i) => xy(i * 5, R(v)).map(n => n.toFixed(1)).join(",")).join(" ");
+  // shapes are rings when the zone does not start at the centre (the sea state band in the one-rose view)
+  const hole = `M0,${-z.r0}A${z.r0},${z.r0} 0 1 0 0,${z.r0}A${z.r0},${z.r0} 0 1 0 0,${-z.r0}Z`, ring = vals => "M" + poly(vals).split(" ").join("L") + "Z" + hole;
+  // lighter shape: the strongest it gets from each direction over the chosen window
+  g.append(el("path", { d: ring(z.env), "fill-rule": "evenodd", fill: z.color, "fill-opacity": .14, stroke: z.color, "stroke-opacity": .3, "stroke-width": c ? 2.5 : 1, "stroke-linejoin": "round" }));
+  // solid: this hour
+  g.append(el("path", { d: ring(z.lobe), "fill-rule": "evenodd", fill: z.color, "fill-opacity": .32, stroke: z.color, "stroke-width": c ? 6 : 2, "stroke-linejoin": "round" }));
+  const cu = z.cur, lo = xy(cu.wd, R(cu.lo)), hi2 = xy(cu.wd, R(cu.hi)), tip = xy(cu.wd, R(cu.v));
+  if (!c) g.append(el("line", { x1: lo[0], y1: lo[1], x2: hi2[0], y2: hi2[1], stroke: z.color, "stroke-width": 7, "stroke-opacity": .4, "stroke-linecap": "round" }));
+  g.append(el("circle", { cx: tip[0], cy: tip[1], r: c ? 12 : 5.5, fill: z.color, stroke: css("--paper"), "stroke-width": c ? 4 : 2 }));
+  svg.append(g); return labels;
+}
+// pointer just inside the rim, aimed at the centre
+function arrow(svg, deg, ro, c) {
+  const d = c ? 24 : 11, w = c ? 7 : 3.6, a = xy(deg, ro - d - 2), f1 = xy(deg - w, ro - 2), f2 = xy(deg + w, ro - 2);
+  svg.append(el("polygon", { points: [a, f1, f2].map(q => q.map(n => n.toFixed(1)).join(",")).join(" "), fill: css("--now") }));
+}
+function boat(svg, deg, c) { svg.append(el("path", { d: "M0,-13 C5,-6 5.5,4 3.5,11 L-3.5,11 C-5.5,4 -5,-6 0,-13Z", fill: css("--ink"), transform: `rotate(${deg}) scale(${c ? 1.9 : 1})` })); }
+const FREF = Math.max(...places.flatMap(p => p.fetch_m));
+// How far off the forecast direction might be. ASSUMED, not measured: about 20 degrees in a breeze, wider in light air.
+const spread = kt => Math.max(20, Math.min(60, 20 + (10 - kt) * 4));
+const DIRS = Array.from({ length: 72 }, (_, i) => i * 5);
+const kern = (d, wd, sg) => { const x = ((d - wd + 540) % 360) - 180; return Math.exp(-.5 * x * x / (sg * sg)); };
+// value at anchor if the wind of hour x came from direction d, weighted by how likely that direction is
+const windAt = (p, x, d) => x.out * interp(p.shelter, d) * kern(d, x.wd, spread(x.out));
+const chopAt = (p, x, d) => grow(x.ws, interp(p.fetch_m, d)).hs * kern(d, x.wd, spread(x.out));
+function zones(p, h) {
+  if (!p.env) p.env = { wind: DIRS.map(d => Math.max(...p.h.slice(w0, w1 + 1).map(x => windAt(p, x, d)))), wave: DIRS.map(d => Math.max(...p.h.slice(w0, w1 + 1).map(x => chopAt(p, x, d)))) };
+  const wind = { color: css("--wind"), max: WMAX, ticks: d3ticks(WMAX, 10), fmt: t => t + " kt", exposure: p.shelter.map(f => (f - .3) / .7),
+    lobe: DIRS.map(d => windAt(p, h, d)), env: p.env.wind, outside: h.out,
+    cur: { wd: h.wd, v: h.at, lo: h.at * WIND_RANGE[0], hi: Math.min(h.at * WIND_RANGE[1], h.out) } };
+  const wave = { color: css("--wave"), max: HMAX, ticks: d3ticks(HFT, HFT > 2 ? 1 : 0.5).map(t => t / FT), fmt: t => +(t * FT).toFixed(2) + " ft", exposure: p.fetch_m.map(f => Math.sqrt(f / FREF)),
+    lobe: DIRS.map(d => chopAt(p, h, d)), env: p.env.wave, outside: h.hsx,
+    cur: { wd: h.wd, v: h.hs, lo: h.hs * WAVE_RANGE[0], hi: h.hs } };
+  return { wind, wave };
+}
+function render(sw, sv, c) {
+  const p = places[pi], h = p.h[hi], z = zones(p, h), r0 = c ? R0 + 14 : R0;
+  if (c) { z.wind.ticks = [WMAX / 2, WMAX]; z.wave.ticks = [HMAX / 2, HMAX]; }
+  if (view === "two") {
+    const ro = R1 + (c ? 26 : 16);
+    for (const [svg, zz] of [[sw, z.wind], [sv, z.wave]]) { frame(svg, ro, c); Object.assign(zz, { r0, r1: R1 }); const lab = zone(svg, zz, c); arrow(svg, h.wd, ro, c); boat(svg, h.wd, c); svg.append(lab); }
+  } else {
+    // one rose: wind in the middle, sea state as a band around it. Two scales, each in its own ring.
+    const ro = R1 + (c ? 92 : 80); frame(sw, ro, c);
+    Object.assign(z.wind, { r0, r1: R1 });
+    Object.assign(z.wave, { r0: R1 + 18, r1: R1 + 62, ticks: null });
+    const l1 = zone(sw, z.wind, c), l2 = zone(sw, z.wave, c); arrow(sw, h.wd, ro, c); boat(sw, h.wd, c); sw.append(l1, l2);
+    if (!c) { chip(sw, 45, z.wave.r1, "sea state"); chip(sw, 45, R1 - 8, "wind"); }
+  }
+}
+function drawRoses() { render($("roseWind"), $("roseWave"), false); render($("miniWind"), $("miniWave"), true); }
+
+// ---------- timeline ----------
+const SX0 = 44, SX1 = 922, W_Y0 = 18, W_Y1 = 110, H_Y0 = 140, H_Y1 = 212;
+const sx = i => SX0 + (SX1 - SX0) * i / 48;
+function drawStrip() {
+  const p = places[pi], s = $("strip"); s.innerHTML = "";
+  const yw = v => W_Y1 - (W_Y1 - W_Y0) * v / WMAX, hft = Math.max(0.5, nice(Math.max(...p.h.map(h => h.hsx)) * FT * 1.05, 0.5)), hmax = hft / FT, yh = v => H_Y1 - (H_Y1 - H_Y0) * v / hmax;
+  // night bands (5 pm to 7 am local, a fixed winter approximation)
+  let start = null;
+  p.h.forEach((h, i) => { const n = localHour(h.t) >= 17 || localHour(h.t) < 7;
+    if (n && start === null) start = i; if ((!n || i === 48) && start !== null) { s.append(el("rect", { x: sx(start), y: W_Y0 - 8, width: sx(n ? i : i) - sx(start), height: H_Y1 - W_Y0 + 8, fill: css("--ink"), opacity: .055 })); start = null; } });
+  // grid + axes
+  for (const t of d3ticks(WMAX, 10)) { s.append(el("line", { x1: SX0, x2: SX1, y1: yw(t), y2: yw(t), stroke: css("--rule") })); s.append(el("text", { x: SX0 - 6, y: yw(t) + 4, "text-anchor": "end", "font-size": 11, fill: css("--ink-2") }, t)); }
+  s.append(el("text", { x: SX0 - 6, y: W_Y0 - 6, "text-anchor": "end", "font-size": 11, fill: css("--ink-2") }, "kt"));
+  s.append(el("line", { x1: SX0, x2: SX1, y1: yh(hmax), y2: yh(hmax), stroke: css("--rule") }));
+  s.append(el("text", { x: SX0 - 6, y: yh(hmax) + 4, "text-anchor": "end", "font-size": 11, fill: css("--ink-2") }, hft.toFixed(1)));
+  s.append(el("text", { x: SX0 - 6, y: yh(hmax) - 10, "text-anchor": "end", "font-size": 11, fill: css("--ink-2") }, "ft"));
+  for (const y of [W_Y1, H_Y1]) s.append(el("line", { x1: SX0, x2: SX1, y1: y, y2: y, stroke: css("--ink-2") }));
+  p.h.forEach((h, i) => { const lh = localHour(h.t); if (lh % 6 === 0) {
+    s.append(el("line", { x1: sx(i), x2: sx(i), y1: H_Y1, y2: H_Y1 + 5, stroke: css("--ink-2") }));
+    s.append(el("text", { x: sx(i), y: H_Y1 + 18, "text-anchor": "middle", "font-size": 11, fill: css("--ink-2") }, lh === 0 ? fmtT(h.t, { weekday: "short" }).toUpperCase() : fmtT(h.t, { hour: "numeric" }).toLowerCase().replace(" ", "")));
+    if (lh === 0) s.append(el("line", { x1: sx(i), x2: sx(i), y1: W_Y0 - 8, y2: H_Y1, stroke: css("--ink-3"), "stroke-dasharray": "2 4" })); } });
+  const line = (f, y) => p.h.map((h, i) => `${i ? "L" : "M"}${sx(i).toFixed(1)},${y(f(h)).toFixed(1)}`).join("");
+  const area = (f, y, base) => line(f, y) + `L${SX1},${base}L${SX0},${base}Z`;
+  s.append(el("path", { d: area(h => h.at, yw, W_Y1), fill: css("--wind"), "fill-opacity": .16 }));
+  s.append(el("path", { d: area(h => h.out, yw, W_Y1), fill: css("--wind"), "fill-opacity": .12 }));
+  s.append(el("path", { d: line(h => h.out, yw), fill: "none", stroke: css("--wind"), "stroke-opacity": .45, "stroke-width": 1.5, "stroke-linejoin": "round" }));
+  s.append(el("path", { d: line(h => h.at, yw), fill: "none", stroke: css("--wind"), "stroke-width": 2, "stroke-linejoin": "round" }));
+  s.append(el("path", { d: area(h => h.hs, yh, H_Y1), fill: css("--wave"), "fill-opacity": .16 }));
+  s.append(el("path", { d: area(h => h.hsx, yh, H_Y1), fill: css("--wave"), "fill-opacity": .12 }));
+  s.append(el("path", { d: line(h => h.hsx, yh), fill: "none", stroke: css("--wave"), "stroke-opacity": .45, "stroke-width": 1.5, "stroke-linejoin": "round" }));
+  s.append(el("path", { d: line(h => h.hs, yh), fill: "none", stroke: css("--wave"), "stroke-width": 2, "stroke-linejoin": "round" }));
+  // direct labels at the right end, nudged apart
+  const L = p.h[48]; let yo = yw(L.out) + 4, ya = yw(L.at) + 4; if (Math.abs(yo - ya) < 13) { yo = Math.min(yo, ya) - 3; ya = yo + 13; }
+  s.append(el("text", { x: SX1 + 6, y: yo, "font-size": 10.5, fill: css("--ink-2") }, "exposed"));
+  s.append(el("text", { x: SX1 + 6, y: ya, "font-size": 10.5, fill: css("--ink") }, "anchorage"));
+  let zo = yh(L.hsx) + 4, za = yh(L.hs) + 4; if (Math.abs(zo - za) < 13) { zo = Math.min(zo, za) - 3; za = zo + 13; }
+  s.append(el("text", { x: SX1 + 6, y: zo, "font-size": 10.5, fill: css("--ink-2") }, "exposed"));
+  s.append(el("text", { x: SX1 + 6, y: za, "font-size": 10.5, fill: css("--ink") }, "anchorage"));
+  s.append(el("text", { x: SX0 + 6, y: W_Y0 + 4, "font-size": 10.5, "font-weight": 500, "letter-spacing": ".06em", fill: css("--ink") }, "WIND"));
+  s.append(el("text", { x: SX0 + 6, y: H_Y0 + 4, "font-size": 10.5, "font-weight": 500, "letter-spacing": ".06em", fill: css("--ink") }, "SEA STATE"));
+  // wind direction ticks between the two charts
+  p.h.forEach((h, i) => { if (i % 2) return; const g = el("g", { transform: `translate(${sx(i)},${(W_Y1 + H_Y0) / 2 + 1}) rotate(${h.wd + 180})`, opacity: Math.max(.25, Math.min(1, h.out / 12)) });
+    g.append(el("path", { d: "M0,6 L0,-6 M-3,-2 L0,-6 L3,-2", fill: "none", stroke: css("--ink"), "stroke-width": 1.1 })); s.append(g); });
+  // forecast window: dim what is outside it, with a handle at each end
+  for (const [a, b] of [[0, w0], [w1, 48]]) if (b > a) s.append(el("rect", { x: sx(a), y: W_Y0 - 8, width: sx(b) - sx(a), height: H_Y1 - W_Y0 + 8, fill: css("--paper"), opacity: .62 }));
+  s.append(el("line", { x1: sx(w0), x2: sx(w1), y1: -18, y2: -18, stroke: css("--wave"), "stroke-width": 3 }));
+  for (const w of [w0, w1]) { s.append(el("line", { x1: sx(w), x2: sx(w), y1: -18, y2: H_Y1, stroke: css("--wave"), "stroke-width": 1.5 }));
+    s.append(el("rect", { x: sx(w) - 17, y: -34, width: 34, height: 30, rx: 10, fill: css("--wave") }));
+    for (const dx of [-3.5, 3.5]) s.append(el("line", { x1: sx(w) + dx, x2: sx(w) + dx, y1: -25, y2: -13, stroke: "#fff", "stroke-width": 1.6, "stroke-linecap": "round" })); }
+  const c = el("g", { id: "cur" });
+  c.append(el("line", { x1: 0, x2: 0, y1: W_Y0 - 8, y2: 246, stroke: css("--now"), "stroke-width": 1.5 }));
+  // bottom drag handle, carrying the time
+  c.append(el("rect", { x: -44, y: 244, width: 88, height: 30, rx: 10, fill: css("--now") }));
+  c.append(el("text", { id: "curlab", x: 0, y: 263.5, "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: css("--paper") }));
+  c.append(el("circle", { id: "cw", r: 5, fill: css("--wind"), stroke: css("--paper"), "stroke-width": 2 }));
+  c.append(el("circle", { id: "ch", r: 5, fill: css("--wave"), stroke: css("--paper"), "stroke-width": 2 }));
+  s.append(c);
+  s._yw = yw; s._yh = yh;
+}
+function moveCursor() {
+  const s = $("strip"), h = places[pi].h[hi];
+  $("cur").setAttribute("transform", `translate(${sx(hi)},0)`);
+  $("cw").setAttribute("cy", s._yw(h.at)); $("ch").setAttribute("cy", s._yh(h.hs));
+  $("curlab").textContent = fmtT(h.t, { weekday: "short", hour: "numeric" });
+}
+
+function text() {
+  const p = places[pi], h = p.h[hi], dir = compass(h.wd);
+  $("place").textContent = p.name;
+  $("when").textContent = fmtT(h.t, { weekday: "long", month: "short", day: "numeric", hour: "numeric" }) + (hi === 0 ? "  ·  start of forecast" : `  ·  +${hi} h`);
+  const calm = h.out < 3;
+  $("say").innerHTML = calm ? `Light air in exposed water, about <b>${h.out.toFixed(0)} kt</b>. Nothing much reaches the anchorage.`
+    : `Exposed water has <b>${h.out.toFixed(0)} kt from the ${dir}</b>, gusting ${h.gust.toFixed(0)}. In the anchorage about <b>${h.at.toFixed(0)} kt</b>, which is ${Math.round(h.f * 100)}% of the exposed wind, with sea state near <b>${ft(h.hs)} ft</b> against ${ft(h.hsx)} ft exposed.`;
+  $("wBig").textContent = h.at.toFixed(0);
+  $("wSub").textContent = `range ${(h.at * WIND_RANGE[0]).toFixed(0)} to ${Math.min(h.at * WIND_RANGE[1], h.out).toFixed(0)} kt  ·  exposed ${h.out.toFixed(0)} kt from ${dir}`;
+  $("hBig").textContent = ft(h.hs);
+  $("mwBig").textContent = h.at.toFixed(0); $("mwSub").textContent = `wind · ${dir}`;
+  $("mhBig").textContent = ft(h.hs); $("mhSub").textContent = "sea state";
+  $("hSub").textContent = `range ${ft(h.hs * WAVE_RANGE[0])} to ${ft(h.hs)} ft  ·  exposed ${ft(h.hsx)} ft  ·  period ${h.tp.toFixed(1)} s`;
+}
+function peaks() {
+  const p = places[pi], idx = Array.from({ length: w1 - w0 + 1 }, (_, k) => w0 + k);
+  const iw = idx.reduce((a, k) => p.h[k].at > p.h[a].at ? k : a, w0), ih = idx.reduce((a, k) => p.h[k].hs > p.h[a].hs ? k : a, w0);
+  const lab = k => fmtT(p.h[k].t, { weekday: "short", hour: "numeric" });
+  $("peakW").textContent = `Wind ${p.h[iw].at.toFixed(0)} kt, ${lab(iw)}`; $("peakW").onclick = () => setHour(iw);
+  $("peakH").textContent = `Sea state ${ft(p.h[ih].hs)} ft, ${lab(ih)}`; $("peakH").onclick = () => setHour(ih);
+  $("winlab").textContent = `${lab(w0)} to ${lab(w1)} · ${w1 - w0} h`;
+}
+function setWindow(a, b, preset) {
+  w0 = Math.max(0, Math.min(a, 45)); w1 = Math.min(48, Math.max(b, w0 + 3));
+  places.forEach(p => p.env = null);
+  [...$("wins").children].forEach(x => x.setAttribute("aria-pressed", x.dataset.w === preset));
+  peaks(); drawStrip(); setHour(Math.max(w0, Math.min(w1, hi)));
+}
+// slim scrubber that travels with the rose: wind sparkline, the chosen window, and a drag handle carrying the time
+function drawScrub(svg) {
+  const W = +svg.dataset.w, pad = 50, p = places[pi], x = i => pad + (W - 2 * pad) * i / 48, ty = 40;
+  svg.innerHTML = ""; svg.setAttribute("viewBox", `0 0 ${W} 72`);
+  const top = v => ty - 6 - 24 * Math.min(v / WMAX, 1);
+  svg.append(el("path", { d: p.h.map((h, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${top(h.at).toFixed(1)}`).join("") + `L${x(48)},${ty - 6}L${x(0)},${ty - 6}Z`, fill: css("--wind"), "fill-opacity": .3 }));
+  svg.append(el("line", { x1: x(0), x2: x(48), y1: ty, y2: ty, stroke: css("--rule"), "stroke-width": 6, "stroke-linecap": "round" }));
+  svg.append(el("line", { x1: x(w0), x2: x(w1), y1: ty, y2: ty, stroke: css("--wave"), "stroke-opacity": .6, "stroke-width": 6, "stroke-linecap": "round" }));
+  p.h.forEach((h, i) => { if (localHour(h.t) === 0) svg.append(el("text", { x: x(i), y: 68, "text-anchor": "middle", "font-size": 10, fill: css("--ink-2") }, fmtT(h.t, { weekday: "short" }).toUpperCase())); });
+  svg.append(el("rect", { x: x(hi) - 44, y: ty - 15, width: 88, height: 30, rx: 10, fill: css("--now") }));
+  svg.append(el("text", { x: x(hi), y: ty + 4.5, "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: css("--paper") }, fmtT(p.h[hi].t, { weekday: "short", hour: "numeric" })));
+  if (!svg._wired) { svg._wired = true; let d = false;
+    const go = e => { const r = svg.getBoundingClientRect(), W2 = +svg.dataset.w; setHour(Math.round(((e.clientX - r.left) / r.width * W2 - pad) / (W2 - 2 * pad) * 48)); };
+    svg.addEventListener("pointerdown", e => { e.preventDefault(); d = true; svg.setPointerCapture(e.pointerId); stop(); go(e); });
+    svg.addEventListener("pointermove", e => { if (d) go(e); });
+    svg.addEventListener("pointerup", () => d = false); }
+}
+function setHour(i) { hi = Math.max(0, Math.min(48, i)); $("scrub").value = hi; drawRoses(); moveCursor(); text(); drawScrub($("scrubBig")); drawScrub($("scrubMini")); }
+function setPlace(i) {
+  pi = i; const p = places[pi];
+  [...$("tabs").children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  peaks();
+  $("src").textContent = `HRRR forecast run ${fmtT(new Date(DATA.run_utc.replace("Z", ":00Z")), { weekday: "short", hour: "numeric", timeZoneName: "short" })}, read at the nearest model water cell, ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles from the anchorage. "Exposed" means that spot, for wind and sea state alike.`;
+  $("tbl").innerHTML = "<table><tr><th>Local time</th><th>Exposed kt</th><th>From</th><th>Gust kt</th><th>Anchorage kt</th><th>Exposed sea ft</th><th>Anchorage sea ft</th><th>Period s</th></tr>" +
+    p.h.map(h => `<tr><td>${fmtT(h.t, { weekday: "short", hour: "numeric" })}</td><td>${h.out.toFixed(0)}</td><td>${compass(h.wd)}</td><td>${h.gust.toFixed(0)}</td><td>${h.at.toFixed(0)}</td><td>${ft(h.hsx)}</td><td>${ft(h.hs)}</td><td>${h.tp.toFixed(1)}</td></tr>`).join("") + "</table>";
+  drawStrip(); setHour(hi);
+}
+
+places.forEach((p, i) => { const b = document.createElement("button"); b.textContent = p.name; b.onclick = () => setPlace(i); $("tabs").append(b); });
+$("scrub").addEventListener("input", e => setHour(+e.target.value));
+const strip = $("strip");
+const pos = e => { const r = strip.getBoundingClientRect(); return { h: Math.round(((e.clientX - r.left) / r.width * 1000 - SX0) / (SX1 - SX0) * 48), y: (e.clientY - r.top) / r.height * 320 - 40 }; };
+let drag = null;   // "scrub", "w0" or "w1"
+strip.addEventListener("pointerdown", e => { e.preventDefault(); const q = pos(e); strip.setPointerCapture(e.pointerId); stop();
+  drag = q.y < W_Y0 - 8 ? (Math.abs(q.h - w0) <= Math.abs(q.h - w1) ? "w0" : "w1") : "scrub"; move(q); });
+strip.addEventListener("pointermove", e => { if (drag) move(pos(e)); });
+strip.addEventListener("pointerup", () => drag = null);
+function move(q) { if (drag === "scrub") setHour(q.h); else if (drag === "w0") setWindow(Math.min(q.h, w1 - 3), w1, ""); else setWindow(w0, Math.max(q.h, w0 + 3), ""); }
+[...$("wins").children].forEach(b => b.onclick = () => { const w = b.dataset.w; setWindow(0, +w, w); });
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; $("play").setAttribute("aria-pressed", "false"); }
+$("play").onclick = () => { if (timer) return stop(); if (hi >= 48) setHour(0);
+  $("play").textContent = "Pause"; $("play").setAttribute("aria-pressed", "true");
+  timer = setInterval(() => { if (hi >= 48) return stop(); setHour(hi + 1); }, 450); };
+function setView(v) { view = v; $("roses").classList.toggle("one", v === "one");
+  [...$("views").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+  $("h2Wind").lastChild.textContent = v === "one" ? "Wind (centre) and sea state (outer band) in the anchorage" : "Wind in the anchorage"; drawRoses(); }
+[...$("views").children].forEach(b => b.onclick = () => setView(b.dataset.v));
+function setTheme(t) { document.documentElement.dataset.theme = t; [...$("themes").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.t === t)); drawStrip(); setHour(hi); }
+[...$("themes").children].forEach(b => b.onclick = () => setTheme(b.dataset.t));
+setPlace(0); setTheme("dark"); setWindow(0, 48, "48"); setView(new URLSearchParams(location.search).get("view") === "one" ? "one" : "two");
+</script>
+</body>
+</html>
