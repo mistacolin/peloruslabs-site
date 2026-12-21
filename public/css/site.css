@@ -90,10 +90,6 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 .masthead { border-bottom: 1px solid var(--line-soft); }
 .masthead .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.1rem; }
 .brand { display: inline-flex; align-items: center; gap: 0.7rem; text-decoration: none; color: var(--chalk); font: 600 1rem/1 var(--sans); letter-spacing: -0.01em; white-space: nowrap; }
-.brand svg { width: 1.5rem; height: 1.5rem; flex: none; }
-.brand svg circle:first-child { stroke: var(--mist); }
-.brand svg path { stroke: var(--wind); }
-.brand svg circle:last-child { fill: var(--wind); }
 .masthead nav { display: flex; gap: clamp(0.9rem, 3vw, 2rem); }
 .masthead nav a { font: 400 0.9375rem/1 var(--sans); text-decoration: none; color: var(--fog); padding: 0.4rem 0; border-bottom: 1px solid transparent; }
 .masthead nav a:hover, .masthead nav a[aria-current="page"] { color: var(--chalk); border-bottom-color: var(--wind); }
