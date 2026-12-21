@@ -23,7 +23,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--screenBg);color:
 #map{position:fixed;inset:0}
 .label{font:600 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--textTertiary)}
 .brand{position:fixed;left:12px;top:12px;z-index:3;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:8px 12px}
-.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:3;background:var(--card);border:1px solid var(--hair2);border-radius:999px;padding:10px 16px;font-size:14px;color:var(--textSecondary);white-space:nowrap;transition:opacity .2s}
+.layers{position:fixed;left:12px;top:56px;z-index:3;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.toggle{font:600 13px var(--ui);background:var(--card);color:var(--textSecondary);border:1px solid var(--hair2);border-radius:12px;padding:9px 12px;cursor:pointer;min-height:40px}
+.toggle[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
+.legend{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:10px 12px;max-width:230px}
+.legend[hidden]{display:none}
+.legend .row{display:flex;margin-top:8px;border-radius:4px;overflow:hidden;border:1px solid var(--hair2)}
+.legend .row i{flex:1;height:12px;background:#2a323a;position:relative}
+.legend .row i::after{content:"";position:absolute;inset:0;background:var(--num);opacity:var(--o)}
+.legend .ticks{display:flex;justify-content:space-between;font:400 10.5px var(--mono);color:var(--textTertiary);margin-top:4px}
+.legend p{font-size:12px;color:var(--textTertiary);margin:6px 0 0;line-height:1.35}
+.why{font-size:13.5px;color:var(--textSecondary);margin:10px 0 0;padding:10px 12px;background:var(--card2);border:1px solid var(--hair);border-radius:14px}
+.why b{font-weight:600;color:var(--textPrimary)}
+.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:3;background:var(--card);border:1px solid var(--hair2);border-radius:999px;padding:10px 16px;font-size:14px;color:var(--textSecondary);max-width:calc(100vw - 24px);width:max-content;text-align:center;transition:opacity .2s}
 .hint.bad{border-color:var(--windTrue);color:var(--textPrimary)}
 .hint[hidden]{display:none}
 /* the answer: side panel on a wide screen, bottom sheet on a phone */
@@ -74,6 +86,15 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
 <body>
 <div id="map" aria-label="Nautical chart"></div>
 <div class="brand label">Brizo &middot; chart prototype</div>
+<div class="layers">
+  <button class="toggle" id="barrier" aria-pressed="false">Barrier height</button>
+  <div class="legend" id="legend" hidden>
+    <div class="label">Barrier height, ft</div>
+    <div class="row"><i style="--o:.06"></i><i style="--o:.16"></i><i style="--o:.28"></i><i style="--o:.42"></i><i style="--o:.58"></i></div>
+    <div class="ticks"><span>0</span><span>50</span><span>100</span><span>200</span><span>400+</span></div>
+    <p>Height above the water of the ground plus its trees, as the model sees it. Brighter land is a taller windbreak. Tap land to read it.</p>
+  </div>
+</div>
 <div class="hint" id="hint">Loading the area&hellip;</div>
 
 <aside class="panel" id="panel" hidden aria-live="polite">
@@ -91,6 +112,7 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
       <div><div class="read"><span class="sw" style="background:var(--wave)"></span><span class="big" id="hBig"></span><span class="unit">ft sea state</span></div><div class="sub" id="hSub"></div></div>
     </div>
   </div>
+  <p class="why" id="why"></p>
   <div class="bar">
     <button class="play" id="play" aria-pressed="false">Play</button>
     <div class="tabs" id="wins" role="group" aria-label="Forecast window"><button data-w="12">12 h</button><button data-w="24">24 h</button><button data-w="48">48 h</button><button data-w="84">84 h</button></div>
@@ -139,7 +161,7 @@ async function start() {
   const [style] = await Promise.all([chartStyle(), area.init()]);
   Object.assign(rose, makeRose(area.fc.wave_params));
   rose.mount({ rose: $("rose"), scrub: $("scrub"), when: $("when"), say: $("say"), wBig: $("wBig"), wSub: $("wSub"), hBig: $("hBig"), hSub: $("hSub"),
-    peakW: $("peakW"), peakH: $("peakH"), winlab: $("winlab"), wins: $("wins"), play: $("play"), compact: () => matchMedia("(max-width:760px)").matches });
+    peakW: $("peakW"), peakH: $("peakH"), winlab: $("winlab"), wins: $("wins"), play: $("play"), compact: () => matchMedia("(max-width:760px)").matches }, upwind);
   const [w, s, e, n] = area.meta.tap_bbox;
   map = window.map = new maplibregl.Map({ container: "map", style, center: [-122.52, 47.66], zoom: 10.6, maxBounds: [[-124.3, 46.5], [-121.1, 49.1]], attributionControl: { compact: true } });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
@@ -153,9 +175,67 @@ async function start() {
     map.addLayer({ id: "area-edge", type: "line", source: "area", filter: ["==", ["get", "k"], "edge"], paint: { "line-color": "#1f93ff", "line-width": 1.5, "line-dasharray": [3, 2] } });
     map.addSource("link", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "link", type: "line", source: "link", paint: { "line-color": "#f59324", "line-width": 1.5, "line-dasharray": [1, 2] } });
+    // upwind line for the hour on show: thin to the shore, thick across the land the rule measures
+    map.addSource("ray", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({ id: "ray", type: "line", source: "ray", filter: ["==", ["get", "k"], "reach"], paint: { "line-color": "#f4f7fa", "line-width": 1.5 } });
+    map.addLayer({ id: "ray-land", type: "line", source: "ray", filter: ["==", ["get", "k"], "land"], layout: { "line-cap": "round" }, paint: { "line-color": "#f4f7fa", "line-width": 6 } });
+    map.on("moveend", drawBarrier);
     hint("Tap the water inside the outlined area");
   });
   map.on("click", e => tap(e.lngLat.lat, e.lngLat.lng));
+}
+
+const FT = 3.28084, COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const far = m => m < 185 ? `${Math.round(m * FT / 10) * 10} ft` : `${(m / 1852).toFixed(2)} nautical miles`;
+let spot = null;
+
+// ---- barrier height overlay: drawn here from the same terrain tiles the engine reads ----
+const STEPS_FT = [50, 100, 200, 400], ALPHA = [.06, .16, .28, .42, .58], painted = new Map();
+async function paintTile(tx, ty) {
+  const k = `${tx}_${ty}`; if (painted.has(k)) return painted.get(k);
+  const t = await area.tile(tx, ty), n = area.meta.tile, c = new OffscreenCanvas(n, n);
+  const g = c.getContext("2d"), img = g.createImageData(n, n), d = t.data, o = img.data;
+  for (let i = 0; i < n * n * 4; i += 4) { const h = d[i] * 256 + d[i + 1]; if (!h) continue;
+    const b = (h + d[i + 2]) * FT; let q = 0; while (q < 4 && b >= STEPS_FT[q]) q++;
+    o[i] = 244; o[i + 1] = 247; o[i + 2] = 250; o[i + 3] = ALPHA[q] * 255; }
+  g.putImageData(img, 0, 0);
+  if (painted.size > 80) painted.delete(painted.keys().next().value);
+  painted.set(k, c); return c;
+}
+// One image for everything in view. (Several image layers at once blacked out the chart under them in MapLibre 4.7.1.)
+let barrierJob = 0;
+async function drawBarrier() {
+  const on = $("barrier").getAttribute("aria-pressed") === "true", job = ++barrierJob;
+  $("legend").hidden = !on;
+  const b = map.getBounds(), want = on ? area.tilesIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()) : [];
+  const clear = () => { if (map.getLayer("barrier")) { map.removeLayer("barrier"); map.removeSource("barrier"); } };
+  if (!want.length) return clear();
+  if (want.length > 80) { clear(); if ($("panel").hidden) hint("Zoom in to see barrier height"); return; }
+  const xs = want.map(t => t[0]), ys = want.map(t => t[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), nx = Math.max(...xs) - x0 + 1, ny = Math.max(...ys) - y0 + 1;
+  const px = Math.min(area.meta.tile, Math.floor(2048 / Math.max(nx, ny))), c = document.createElement("canvas"); c.width = nx * px; c.height = ny * px;
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
+  const tiles = await Promise.all(want.map(async ([tx, ty]) => [tx, ty, await paintTile(tx, ty)]));
+  if (job !== barrierJob) return;                      // the chart moved again while tiles were loading
+  for (const [tx, ty, im] of tiles) g.drawImage(im, (tx - x0) * px, (ty - y0) * px, px, px);
+  const tl = area.tileCorners(x0, y0), br = area.tileCorners(x0 + nx - 1, y0 + ny - 1), tr = area.tileCorners(x0 + nx - 1, y0), bl = area.tileCorners(x0, y0 + ny - 1);
+  const src = { url: c.toDataURL(), coordinates: [tl[0], tr[1], br[2], bl[3]] };
+  if (map.getSource("barrier")) map.getSource("barrier").updateImage(src);
+  else { map.addSource("barrier", { type: "image", ...src });
+    map.addLayer({ id: "barrier", type: "raster", source: "barrier", paint: { "raster-fade-duration": 0 } }, "enc-depcnt"); }
+  if ($("panel").hidden && $("hint").textContent.startsWith("Zoom in")) hint("Tap the water inside the outlined area");
+}
+$("barrier").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); drawBarrier(); };
+
+// ---- the land the rule is using for the hour on show ----
+function upwind(h) {
+  if (!spot || !map.getSource("ray")) return;
+  const k = Math.round(h.wd / 10) % 36, w = spot.shelter_why[k], dir = COMPASS[Math.round(k * 10 / 22.5) % 16], at = d => area.along(spot.lat, spot.lon, k * 10, d);
+  const line = (kind, a, b) => ({ type: "Feature", properties: { k: kind }, geometry: { type: "LineString", coordinates: [at(a), at(b)] } });
+  if (!w) { map.getSource("ray").setData(line("reach", 0, 4540));
+    $("why").innerHTML = `<b>Upwind (${dir}):</b> no land within 2.5 nautical miles, so the rule gives no shelter from this direction.`; return; }
+  map.getSource("ray").setData({ type: "FeatureCollection", features: [line("reach", 0, w.dist), line("land", w.dist, w.dist + 400)] });
+  const tall = w.terrain + w.trees;
+  $("why").innerHTML = `<b>Upwind (${dir}):</b> land ${far(w.dist)} away, about <b>${Math.round(tall * FT)} ft</b> tall (${Math.round(w.terrain * FT)} ft of ground, ${Math.round(w.trees * FT)} ft of trees). That is ${(w.dist / tall).toFixed(0)} barrier heights off. The rule shelters most near 5 heights and not at all past 30.`;
 }
 
 async function tap(lat, lon) {
@@ -163,8 +243,11 @@ async function tap(lat, lon) {
   try { p = await area.spot(lat, lon); }
   catch (err) {
     if (!err.reason) { console.error(err); return hint("Something went wrong reading the area data", true); }
-    return hint(err.reason === "land" ? "No estimate here. That is land." : "No estimate here. Outside the prepared area.", true);
+    if (err.reason === "land") { const l = await area.landAt(lat, lon);
+      return hint(l && l.terrain ? `Land: ${Math.round(l.terrain * FT)} ft of ground, ${Math.round(l.trees * FT)} ft of trees. No estimate on land.` : "No estimate here. That is land.", true); }
+    return hint("No estimate here. Outside the prepared area.", true);
   }
+  spot = p;
   hint("");
   pin = pin || new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "pin" }) });
   pin.setLngLat([lon, lat]).addTo(map);
@@ -181,7 +264,7 @@ async function tap(lat, lon) {
   const phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
   map.easeTo({ center: [lon, lat], padding: phone ? { bottom: box.height } : { right: box.width + 12 }, duration: 350 });
 }
-$("close").onclick = () => { rose.stop(); $("panel").hidden = true; map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint("Tap the water inside the outlined area"); };
+$("close").onclick = () => { rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint("Tap the water inside the outlined area"); };
 addEventListener("resize", () => rose.redraw());
 start().catch(err => { console.error(err); hint("Could not load the chart or the area data", true); });
 </script>

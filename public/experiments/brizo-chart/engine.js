@@ -20,6 +20,17 @@ function utm(lat, lon, zone = 10) {
   for (let j = 1; j <= 3; j++) { x += al[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); y += al[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); }
   return [500000 + k0 * A * x, k0 * A * y];
 }
+// UTM -> WGS84 (inverse Krueger series), returns [lat, lon]
+function utmInv(x, y, zone = 10) {
+  const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, n = f / (2 - f), A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64);
+  const be = [n / 2 - 2 * n * n / 3 + 37 * n ** 3 / 96, n * n / 48 + n ** 3 / 15, 17 * n ** 3 / 480];
+  const de = [2 * n - 2 * n * n / 3 - 2 * n ** 3, 7 * n * n / 3 - 8 * n ** 3 / 5, 56 * n ** 3 / 15];
+  const xi = y / (k0 * A), eta = (x - 500000) / (k0 * A); let xi1 = xi, eta1 = eta;
+  for (let j = 1; j <= 3; j++) { xi1 -= be[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); eta1 -= be[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); }
+  const chi = Math.asin(Math.sin(xi1) / Math.cosh(eta1)); let ph = chi;
+  for (let j = 1; j <= 3; j++) ph += de[j - 1] * Math.sin(2 * j * chi);
+  return [ph * 180 / Math.PI, zone * 6 - 183 + Math.atan2(Math.sinh(eta1), Math.cos(xi1)) * 180 / Math.PI];
+}
 const interp1 = (x, xs, ys) => { if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
 const percentile = (v, q) => { const s = [...v].sort((a, b) => a - b), p = (s.length - 1) * q, i = Math.floor(p); return s[i] + (s[Math.min(i + 1, s.length - 1)] - s[i]) * (p - i); };
 const pyRound = x => { const r = Math.round(x); return Math.abs(x % 1) === 0.5 && r % 2 ? r - 1 : r; };   // Python rounds halves to even
@@ -83,6 +94,22 @@ export class Area {
       height: (c, r) => { const p = px(c, r); return p ? p[0][p[1]] * 256 + p[0][p[1] + 1] : 0; },
       trees: (c, r) => { const p = px(c, r); return p ? p[0][p[1] + 2] : 0; } };
   }
+  // ---- for drawing the reasoning ----
+  // corners of one terrain tile as [lon, lat]: top-left, top-right, bottom-right, bottom-left
+  tileCorners(tx, ty) { const m = this.meta, sp = m.tile * m.cell_m, l = m.x0 + tx * sp, t = m.y0 - ty * sp;
+    return [[l, t], [l + sp, t], [l + sp, t - sp], [l, t - sp]].map(([x, y]) => { const [la, lo] = utmInv(x, y); return [lo, la]; }); }
+  // tiles that touch a lon/lat box
+  tilesIn(w, s, e, n) { const m = this.meta, sp = m.tile * m.cell_m, P = [[s, w], [s, e], [n, w], [n, e]].map(([la, lo]) => utm(la, lo));
+    const xs = P.map(q => q[0]), ys = P.map(q => q[1]), out = [];
+    for (let ty = Math.floor((m.y0 - Math.max(...ys)) / sp); ty <= Math.floor((m.y0 - Math.min(...ys)) / sp); ty++)
+      for (let tx = Math.floor((Math.min(...xs) - m.x0) / sp); tx <= Math.floor((Math.max(...xs) - m.x0) / sp); tx++) if (this.have.has(`${tx}_${ty}`)) out.push([tx, ty]);
+    return out; }
+  // ground height and tree height (m) at a point, or null off the grid
+  async landAt(lat, lon) { const m = this.meta, [x, y] = utm(lat, lon), c = Math.floor((x - m.x0) / m.cell_m), r = Math.floor((m.y0 - y) / m.cell_m);
+    const t = await this.tile(Math.floor(c / m.tile), Math.floor(r / m.tile)); if (!t) return null;
+    const i = ((r % m.tile) * m.tile + (c % m.tile)) * 4; return { terrain: t.data[i] * 256 + t.data[i + 1], trees: t.data[i + 2] }; }
+  // the point d metres from a spot along a bearing, as [lon, lat]
+  along(lat, lon, bearing, d) { const [x, y] = utm(lat, lon), a = bearing * Math.PI / 180, [la, lo] = utmInv(x + d * Math.sin(a), y + d * Math.cos(a)); return [lo, la]; }
   // per 10 degrees: how much of the outside wind gets in (1 = open water that way). Returns the working, for drawing later.
   shelter(s) {
     const RES = s.cell, fac = [], why = [];
@@ -115,4 +142,4 @@ export class Area {
       hours: this.fc.times.map((t, i) => ({ t, ws: cell.ws[i], wd: cell.wd[i], gust: cell.gust[i] })) };
   }
 }
-export { utm };
+export { utm, utmInv };
