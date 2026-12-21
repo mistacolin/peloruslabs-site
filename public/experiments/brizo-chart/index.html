@@ -73,6 +73,8 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
 .exp{display:flex;align-items:center;gap:6px;pointer-events:none}
 .exp i{width:14px;height:14px;border-radius:50%;border:3px solid var(--windTrue);background:var(--screenBg)}
 .exp span{font:600 11px var(--ui);color:var(--textPrimary);background:rgba(10,14,19,.8);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.tag{font:600 11px var(--ui);color:var(--textPrimary);background:rgba(10,14,19,.8);border-radius:6px;padding:2px 6px;white-space:nowrap;pointer-events:none}
+.arrow{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:14px solid var(--num);filter:drop-shadow(0 0 2px rgba(0,0,0,.8));pointer-events:none}
 .maplibregl-ctrl-attrib{font-size:10px}
 @media (max-width:760px){
   .panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:58vh;border-radius:22px 22px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
@@ -163,7 +165,8 @@ async function start() {
   rose.mount({ rose: $("rose"), scrub: $("scrub"), when: $("when"), say: $("say"), wBig: $("wBig"), wSub: $("wSub"), hBig: $("hBig"), hSub: $("hSub"),
     peakW: $("peakW"), peakH: $("peakH"), winlab: $("winlab"), wins: $("wins"), play: $("play"), compact: () => matchMedia("(max-width:760px)").matches }, upwind);
   const [w, s, e, n] = area.meta.tap_bbox;
-  map = window.map = new maplibregl.Map({ container: "map", style, center: [-122.52, 47.66], zoom: 10.6, maxBounds: [[-124.3, 46.5], [-121.1, 49.1]], attributionControl: { compact: true } });
+  map = window.map = new maplibregl.Map({ container: "map", style, center: [-122.52, 47.66], zoom: 10.6, maxBounds: [[-124.3, 46.5], [-121.1, 49.1]], attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+  map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
   map.on("load", () => {
     // the prepared area: outlined, with everything outside it dimmed
@@ -187,7 +190,7 @@ async function start() {
 
 const FT = 3.28084, COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
 const far = m => m < 185 ? `${Math.round(m * FT / 10) * 10} ft` : `${(m / 1852).toFixed(2)} nautical miles`;
-let spot = null;
+let spot = null, tag = null, arrow = null;
 
 // ---- barrier height overlay: drawn here from the same terrain tiles the engine reads ----
 const STEPS_FT = [50, 100, 200, 400], ALPHA = [.06, .16, .28, .42, .58], painted = new Map();
@@ -231,6 +234,13 @@ function upwind(h) {
   if (!spot || !map.getSource("ray")) return;
   const k = Math.round(h.wd / 10) % 36, w = spot.shelter_why[k], dir = COMPASS[Math.round(k * 10 / 22.5) % 16], at = d => area.along(spot.lat, spot.lon, k * 10, d);
   const line = (kind, a, b) => ({ type: "Feature", properties: { k: kind }, geometry: { type: "LineString", coordinates: [at(a), at(b)] } });
+  // a tag on the land being used, and an arrowhead showing the wind arriving
+  const reach = w ? w.dist : 4540;
+  tag = tag || new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "tag" }), anchor: "bottom", offset: [0, -8] });
+  tag.getElement().textContent = w ? `Windbreak, ${Math.round((w.terrain + w.trees) * FT)} ft` : "No land this way";
+  tag.setLngLat(at(w ? w.dist + 200 : reach)).addTo(map);
+  arrow = arrow || new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "arrow" }), rotationAlignment: "map" });
+  arrow.setLngLat(at(Math.min(reach * .55, 900))).setRotation((k * 10 + 180) % 360).addTo(map);
   if (!w) { map.getSource("ray").setData(line("reach", 0, 4540));
     $("why").innerHTML = `<b>Upwind (${dir}):</b> no land within 2.5 nautical miles, so the rule gives no shelter from this direction.`; return; }
   map.getSource("ray").setData({ type: "FeatureCollection", features: [line("reach", 0, w.dist), line("land", w.dist, w.dist + 400)] });
@@ -264,7 +274,7 @@ async function tap(lat, lon) {
   const phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
   map.easeTo({ center: [lon, lat], padding: phone ? { bottom: box.height } : { right: box.width + 12 }, duration: 350 });
 }
-$("close").onclick = () => { rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint("Tap the water inside the outlined area"); };
+$("close").onclick = () => { rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); if (tag) tag.remove(); if (arrow) arrow.remove(); map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint("Tap the water inside the outlined area"); };
 addEventListener("resize", () => rose.redraw());
 start().catch(err => { console.error(err); hint("Could not load the chart or the area data", true); });
 </script>
