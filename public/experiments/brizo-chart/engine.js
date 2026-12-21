@@ -1,0 +1,118 @@
+// Brizo spot engine (throwaway prototype). No UI in here: give it an area pack and a position, get back one
+// "place" in the same shape the rose prototype draws. A port of the Python spikes:
+//   shelter  -> spikes/rose-prototype/build_data.py rule_by_dir (the unfitted windbreak rule)
+//   fetch    -> spikes/waves-fetch/fetch.py Mask.fetch and wave.py FetchRose.effective
+// SI units. Directions are degrees true, the direction the wind blows FROM.
+//
+// The page supplies loadPixels(url) -> Promise<{ w, h, data }> (RGBA bytes), so this file never touches the DOM.
+
+const XS = [0, 5, 10, 20, 30], RS = [0.45, 0.35, 0.5, 0.8, 1.0];   // windbreak rule: distance in barrier heights -> wind factor
+const RAY_STEP_DEG = 5, SPREAD_DEG = 45, FETCH_STEP_M = 30, FETCH_MAX_M = 60000;
+
+// WGS84 -> UTM (Krueger series), fixed zone
+function utm(lat, lon, zone = 10) {
+  const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, n = f / (2 - f), A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64);
+  const al = [n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240];
+  const ph = lat * Math.PI / 180, lam = (lon - (zone * 6 - 183)) * Math.PI / 180, e = Math.sqrt(f * (2 - f));
+  const t = Math.sinh(Math.atanh(Math.sin(ph)) - e * Math.atanh(e * Math.sin(ph)));
+  const xi = Math.atan2(t, Math.cos(lam)), eta = Math.atanh(Math.sin(lam) / Math.sqrt(1 + t * t));
+  let x = eta, y = xi;
+  for (let j = 1; j <= 3; j++) { x += al[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); y += al[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); }
+  return [500000 + k0 * A * x, k0 * A * y];
+}
+const interp1 = (x, xs, ys) => { if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
+const percentile = (v, q) => { const s = [...v].sort((a, b) => a - b), p = (s.length - 1) * q, i = Math.floor(p); return s[i] + (s[Math.min(i + 1, s.length - 1)] - s[i]) * (p - i); };
+const pyRound = x => { const r = Math.round(x); return Math.abs(x % 1) === 0.5 && r % 2 ? r - 1 : r; };   // Python rounds halves to even
+export const haversineKm = (la1, lo1, la2, lo2) => { const r = Math.PI / 180, a = Math.sin((la2 - la1) * r / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(a)); };
+
+export class Area {
+  constructor(base, loadPixels) { this.base = base; this.loadPixels = loadPixels; this.tiles = new Map(); }
+  async init() {
+    const j = u => fetch(this.base + u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
+    [this.meta, this.fc] = await Promise.all([j("area.json"), j("forecast.json")]);
+    [this.coarse, this.fine] = await Promise.all([this.loadPixels(this.base + "mask_coarse.png"), this.loadPixels(this.base + "mask_fine.png")]);
+    this.have = new Set(this.meta.tiles || []);
+    this.cells = this.fc.cells.filter(c => c.exposed_fetch_m);
+    return this;
+  }
+  // ---- coastline (fetch.py Mask.land) ----
+  land(lat, lon) {
+    const c = this.meta.mask.coarse, f = this.meta.mask.fine;
+    if (lat >= f.s && lat < f.n && lon >= f.w && lon < f.e) {
+      const r = Math.trunc((f.n - lat) / (f.n - f.s) * this.fine.h), q = Math.trunc((lon - f.w) / (f.e - f.w) * this.fine.w);
+      return this.fine.data[(r * this.fine.w + q) * 4] > 127;
+    }
+    if (lat < c.n && lat >= c.s && lon >= c.w && lon < c.e) {
+      const r = Math.trunc((c.n - lat) / (c.n - c.s) * this.coarse.h), q = Math.trunc((lon - c.w) / (c.e - c.w) * this.coarse.w);
+      return this.coarse.data[(r * this.coarse.w + q) * 4] > 127;
+    }
+    return !(lon < c.w && lat < c.n && lat >= c.s);     // west of the grid is open Pacific, every other edge counts as land
+  }
+  // open-water distance every 5 degrees, then the cosine-squared weighted mean every 10 (FetchRose.effective)
+  fetchRays(lat, lon) {
+    const rays = [], kx = 111320 * Math.cos(lat * Math.PI / 180);
+    for (let b = 0; b < 360; b += RAY_STEP_DEG) {
+      const cb = Math.cos(b * Math.PI / 180), sb = Math.sin(b * Math.PI / 180); let hit = FETCH_MAX_M;
+      for (let d = FETCH_STEP_M; d <= FETCH_MAX_M; d += FETCH_STEP_M) if (this.land(lat + d * cb / 111320, lon + d * sb / kx)) { hit = d; break; }
+      rays.push(hit);
+    }
+    return rays;
+  }
+  effectiveFetch(rays) {
+    const n = SPREAD_DEG / RAY_STEP_DEG, N = rays.length, out = [];
+    for (let deg = 0; deg < 360; deg += 10) { let s = 0, ws = 0;
+      for (let o = -n; o <= n; o++) { const w = Math.cos(o * RAY_STEP_DEG * Math.PI / 180) ** 2; s += rays[((deg / RAY_STEP_DEG + o) % N + N) % N] * w; ws += w; }
+      out.push(Math.round(s / ws)); }
+    return out;
+  }
+  // ---- terrain + tree height ----
+  async tile(tx, ty) {
+    const k = `${tx}_${ty}`;
+    if (!this.tiles.has(k)) this.tiles.set(k, this.have.has(k) ? this.loadPixels(`${this.base}terrain/${k}.png`) : Promise.resolve(null));
+    return this.tiles.get(k);
+  }
+  // 10 m cells around a point, as height(c, r) and trees(c, r) in metres
+  async surfaces(lat, lon) {
+    const m = this.meta, [x, y] = utm(lat, lon), c0 = Math.floor((x - m.x0) / m.cell_m), r0 = Math.floor((m.y0 - y) / m.cell_m), half = m.ray_m / m.cell_m + 2;
+    const need = [];
+    for (let ty = Math.floor((r0 - half) / m.tile); ty <= Math.floor((r0 + half) / m.tile); ty++)
+      for (let tx = Math.floor((c0 - half) / m.tile); tx <= Math.floor((c0 + half) / m.tile); tx++) need.push([tx, ty]);
+    const got = new Map(await Promise.all(need.map(async ([tx, ty]) => [`${tx}_${ty}`, await this.tile(tx, ty)])));
+    const px = (c, r) => { const t = got.get(`${Math.floor(c / m.tile)}_${Math.floor(r / m.tile)}`); return t ? [t.data, (((r % m.tile) * m.tile) + (c % m.tile)) * 4] : null; };
+    return { c0, r0, cell: m.cell_m,
+      height: (c, r) => { const p = px(c, r); return p ? p[0][p[1]] * 256 + p[0][p[1] + 1] : 0; },
+      trees: (c, r) => { const p = px(c, r); return p ? p[0][p[1] + 2] : 0; } };
+  }
+  // per 10 degrees: how much of the outside wind gets in (1 = open water that way). Returns the working, for drawing later.
+  shelter(s) {
+    const RES = s.cell, fac = [], why = [];
+    for (let k = 0; k < 36; k++) {
+      const a = k * 10 * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a); let dist = null;
+      const at = d => [s.c0 + pyRound(d * sa / RES), s.r0 - pyRound(d * ca / RES)];
+      for (let d = RES; d < this.meta.ray_m - 450; d += RES) { const [c, r] = at(d); if (s.height(c, r) > 1.0) { dist = d; break; } }
+      if (dist === null) { fac.push(1); why.push(null); continue; }
+      const tt = [], cn = [];
+      for (let d = dist; d < dist + 400; d += RES) { const [c, r] = at(d), h = s.height(c, r); if (h > 1.0) { tt.push(h); cn.push(s.trees(c, r)); } }
+      const top = Math.max(...tt), tree = percentile(cn, 0.75);
+      fac.push(interp1(dist / (top + tree), XS, RS)); why.push({ dist, terrain: top, trees: tree });
+    }
+    return { factor: fac.map((_, k) => +((fac[(k + 35) % 36] + fac[k] + fac[(k + 1) % 36]) / 3).toFixed(3)), why };
+  }
+  nearestCell(lat, lon) {
+    const k = Math.cos(lat * Math.PI / 180); let best = null, bd = Infinity;
+    for (const c of this.cells) { const d = (c.lat - lat) ** 2 + ((c.lon - lon) * k) ** 2; if (d < bd) { bd = d; best = c; } }
+    return best;
+  }
+  inTapArea(lat, lon) { const [w, s, e, n] = this.meta.tap_bbox; return lon >= w && lon <= e && lat >= s && lat <= n; }
+  // The answer for one spot. Throws { reason } when there is nothing honest to say.
+  async spot(lat, lon) {
+    if (!this.inTapArea(lat, lon)) throw { reason: "outside" };
+    const s = await this.surfaces(lat, lon);
+    if (this.land(lat, lon) || s.height(s.c0, s.r0) > 1.0) throw { reason: "land" };
+    const sh = this.shelter(s), rays = this.fetchRays(lat, lon), cell = this.nearestCell(lat, lon);
+    return { lat, lon, water_cell_km: +haversineKm(lat, lon, cell.lat, cell.lon).toFixed(1), exposed: { lat: cell.lat, lon: cell.lon },
+      shelter: sh.factor, shelter_why: sh.why, fetch_rays_m: rays, fetch_m: this.effectiveFetch(rays), exposed_fetch_m: cell.exposed_fetch_m,
+      hours: this.fc.times.map((t, i) => ({ t, ws: cell.ws[i], wd: cell.wd[i], gust: cell.gust[i] })) };
+  }
+}
+export { utm };

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Brizo chart prototype</title>
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<style>
+/* Aelos design system, dark theme. Values copied from ~/Developer/Aelos/src/core/theme/tokens.ts, as in the rose prototype. */
+@font-face{font-family:"Geist";font-weight:400;font-display:swap;src:url("/fonts/Geist-Regular.woff2") format("woff2")}
+@font-face{font-family:"Geist";font-weight:600;font-display:swap;src:url("/fonts/Geist-SemiBold.woff2") format("woff2")}
+@font-face{font-family:"Geist Mono";font-weight:400;font-display:swap;src:url("/fonts/GeistMono-Regular.woff2") format("woff2")}
+:root{
+  --screenBg:#0a0e13; --card:#12171e; --card2:#171d25; --hair:rgba(255,255,255,.07); --hair2:rgba(255,255,255,.12);
+  --borderStrong:#545e68; --num:#f4f7fa; --numDim:#9aa6b2; --textPrimary:#f7f9fa; --textSecondary:#c5cdd3; --textTertiary:#9aa4ad;
+  --accent:#1f93ff; --onAccent:#fff; --windTrue:#f59324;
+  --paper:var(--card); --rule:var(--hair2); --ink:var(--num); --ink-2:var(--textTertiary); --wind:var(--windTrue); --wave:var(--accent); --now:var(--num);
+  --ui:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--screenBg);color:var(--textPrimary);font-family:var(--ui);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+#map{position:fixed;inset:0}
+.label{font:600 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--textTertiary)}
+.brand{position:fixed;left:12px;top:12px;z-index:3;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:8px 12px}
+.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:3;background:var(--card);border:1px solid var(--hair2);border-radius:999px;padding:10px 16px;font-size:14px;color:var(--textSecondary);white-space:nowrap;transition:opacity .2s}
+.hint.bad{border-color:var(--windTrue);color:var(--textPrimary)}
+.hint[hidden]{display:none}
+/* the answer: side panel on a wide screen, bottom sheet on a phone */
+.panel{position:fixed;z-index:4;right:12px;top:12px;bottom:12px;width:420px;background:var(--card);border:1px solid var(--hair2);border-radius:22px;padding:16px;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.panel[hidden]{display:none}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+h1{font-weight:600;font-size:22px;line-height:1.15;margin:4px 0 4px;letter-spacing:-.01em;font-family:var(--mono);font-feature-settings:"tnum"}
+.x{font:600 13px var(--ui);background:var(--card2);color:var(--textSecondary);border:1px solid var(--hair);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:36px}
+.when{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.say{font-size:14.5px;margin:8px 0 0;color:var(--textSecondary)}
+.say b{font-weight:600;color:var(--textPrimary)}
+.rosewrap{margin-top:10px}
+#rose{display:block;width:100%;height:auto;max-width:360px;margin:0 auto}
+.reads{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.reads>div{background:var(--card2);border:1px solid var(--hair);border-radius:16px;padding:10px 12px}
+.read{display:flex;align-items:baseline;gap:6px}
+.sw{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.big{font-family:var(--mono);font-feature-settings:"tnum";font-size:30px;font-weight:600;line-height:1;letter-spacing:-.02em;color:var(--num)}
+.unit{font:600 11px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--numDim)}
+.sub{font-family:var(--mono);font-feature-settings:"tnum";font-size:10.5px;color:var(--textTertiary);margin-top:6px}
+.rscrub{display:block;width:100%;height:auto;touch-action:none;cursor:ew-resize;user-select:none;margin-top:6px}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.tabs{display:flex;gap:2px;background:var(--card2);border:1px solid var(--hair);border-radius:10px;padding:3px}
+.tabs button{font:600 13px var(--ui);background:transparent;color:var(--textSecondary);border:0;border-radius:7px;padding:7px 10px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--accent);color:var(--onAccent)}
+.play{font:600 13px var(--ui);border:0;border-radius:10px;background:var(--accent);color:var(--onAccent);padding:9px 14px;cursor:pointer;min-width:68px}
+.peak{font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--hair2);border-radius:999px;background:var(--card2);color:var(--textSecondary);padding:6px 10px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.winlab{font-family:var(--mono);font-size:10.5px;color:var(--textTertiary)}
+.fine{font-size:12.5px;color:var(--textTertiary);margin:12px 0 0}
+.warn{margin-top:12px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--textTertiary)}
+svg text{font-family:var(--mono);font-feature-settings:"tnum"}
+/* chart markers */
+.pin{width:22px;height:22px;border-radius:50%;background:var(--num);border:5px solid var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.exp{display:flex;align-items:center;gap:6px;pointer-events:none}
+.exp i{width:14px;height:14px;border-radius:50%;border:3px solid var(--windTrue);background:var(--screenBg)}
+.exp span{font:600 11px var(--ui);color:var(--textPrimary);background:rgba(10,14,19,.8);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.maplibregl-ctrl-attrib{font-size:10px}
+@media (max-width:760px){
+  .panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:58vh;border-radius:22px 22px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+  .rosewrap{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;align-items:center}#rose{grid-column:1;grid-row:1}.reads{grid-column:2;grid-row:1}#scrub{grid-column:1/-1;grid-row:2}
+  .reads{grid-template-columns:1fr;gap:8px;margin:0}.big{font-size:26px}
+  h1{font-size:18px}.say{font-size:13.5px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Nautical chart"></div>
+<div class="brand label">Brizo &middot; chart prototype</div>
+<div class="hint" id="hint">Loading the area&hellip;</div>
+
+<aside class="panel" id="panel" hidden aria-live="polite">
+  <div class="head">
+    <div><div class="label">Estimate for this spot</div><h1 id="place"></h1></div>
+    <button class="x" id="close" aria-label="Close the estimate">Close</button>
+  </div>
+  <div class="when" id="when"></div>
+  <p class="say" id="say"></p>
+  <div class="rosewrap">
+    <svg id="rose" role="img" aria-label="Wind (centre) and sea state (outer band) at this spot"></svg>
+    <svg class="rscrub" id="scrub" role="img" aria-label="Timeline scrubber"></svg>
+    <div class="reads">
+      <div><div class="read"><span class="sw" style="background:var(--wind)"></span><span class="big" id="wBig"></span><span class="unit">kt wind</span></div><div class="sub" id="wSub"></div></div>
+      <div><div class="read"><span class="sw" style="background:var(--wave)"></span><span class="big" id="hBig"></span><span class="unit">ft sea state</span></div><div class="sub" id="hSub"></div></div>
+    </div>
+  </div>
+  <div class="bar">
+    <button class="play" id="play" aria-pressed="false">Play</button>
+    <div class="tabs" id="wins" role="group" aria-label="Forecast window"><button data-w="12">12 h</button><button data-w="24">24 h</button><button data-w="48">48 h</button><button data-w="84">84 h</button></div>
+    <span class="winlab" id="winlab"></span>
+  </div>
+  <div class="bar"><span class="label">Peak in window</span><button class="peak" id="peakW"></button><button class="peak" id="peakH"></button></div>
+  <p class="fine" id="src"></p>
+  <p class="fine">The solid shape is this hour and the lighter shape is the strongest it gets from each direction over the window. Both models are untuned first passes. Local wind waves only: no swell, tide, gust shelter or night valley winds.</p>
+  <div class="warn">Research prototype. Not for navigation or anchoring decisions.</div>
+</aside>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script type="module">
+import { Area } from "./engine.js";
+import { makeRose } from "./rose.js";
+const $ = id => document.getElementById(id);
+const here = new URL(".", location.href).href;
+// Where the chart pack lives: beside the page when run locally, the hosted Aelos pack otherwise. ?charts=https://... overrides.
+const HOSTED = "https://auth.aelos.app/storage/v1/object/public/charts/puget-sound/";   // the Aelos chart pack, already public
+const CHARTS = new URLSearchParams(location.search).get("charts") || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? here + "charts/" : HOSTED);
+
+// PNG -> raw bytes. Opaque PNGs come back from a canvas exactly as stored.
+async function loadPixels(url) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status);
+  const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0); return { w: bmp.width, h: bmp.height, data: g.getImageData(0, 0, bmp.width, bmp.height).data };
+}
+
+const hint = (msg, bad) => { const h = $("hint"); h.hidden = !msg; h.textContent = msg || ""; h.classList.toggle("bad", !!bad); };
+const area = window.area = new Area(here + "area/", loadPixels);
+const rose = makeRose({});
+let map, pin, expo;
+
+async function chartStyle() {
+  const s = await fetch("chart-style.json").then(r => r.json());
+  s.glyphs = CHARTS + "fonts/{fontstack}/{range}.pbf";
+  s.sources.enc = { type: "vector", url: "pmtiles://" + CHARTS + "enc.pmtiles", attribution: "NOAA ENC. Not for navigation." };
+  s.sources.base = { type: "vector", url: "pmtiles://" + CHARTS + "base.pmtiles", attribution: "© OpenStreetMap" };
+  return s;
+}
+
+async function start() {
+  maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
+  const [style] = await Promise.all([chartStyle(), area.init()]);
+  Object.assign(rose, makeRose(area.fc.wave_params));
+  rose.mount({ rose: $("rose"), scrub: $("scrub"), when: $("when"), say: $("say"), wBig: $("wBig"), wSub: $("wSub"), hBig: $("hBig"), hSub: $("hSub"),
+    peakW: $("peakW"), peakH: $("peakH"), winlab: $("winlab"), wins: $("wins"), play: $("play"), compact: () => matchMedia("(max-width:760px)").matches });
+  const [w, s, e, n] = area.meta.tap_bbox;
+  map = window.map = new maplibregl.Map({ container: "map", style, center: [-122.52, 47.66], zoom: 10.6, maxBounds: [[-124.3, 46.5], [-121.1, 49.1]], attributionControl: { compact: true } });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
+  map.on("load", () => {
+    // the prepared area: outlined, with everything outside it dimmed
+    const ring = [[w, s], [e, s], [e, n], [w, n], [w, s]];
+    map.addSource("area", { type: "geojson", data: { type: "FeatureCollection", features: [
+      { type: "Feature", properties: { k: "out" }, geometry: { type: "Polygon", coordinates: [[[-130, 44], [-118, 44], [-118, 52], [-130, 52], [-130, 44]], ring] } },
+      { type: "Feature", properties: { k: "edge" }, geometry: { type: "LineString", coordinates: ring } }] } });
+    map.addLayer({ id: "area-out", type: "fill", source: "area", filter: ["==", ["get", "k"], "out"], paint: { "fill-color": "#0a0e13", "fill-opacity": .55 } });
+    map.addLayer({ id: "area-edge", type: "line", source: "area", filter: ["==", ["get", "k"], "edge"], paint: { "line-color": "#1f93ff", "line-width": 1.5, "line-dasharray": [3, 2] } });
+    map.addSource("link", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({ id: "link", type: "line", source: "link", paint: { "line-color": "#f59324", "line-width": 1.5, "line-dasharray": [1, 2] } });
+    hint("Tap the water inside the outlined area");
+  });
+  map.on("click", e => tap(e.lngLat.lat, e.lngLat.lng));
+}
+
+async function tap(lat, lon) {
+  let p;
+  try { p = await area.spot(lat, lon); }
+  catch (err) {
+    if (!err.reason) { console.error(err); return hint("Something went wrong reading the area data", true); }
+    return hint(err.reason === "land" ? "No estimate here. That is land." : "No estimate here. Outside the prepared area.", true);
+  }
+  hint("");
+  pin = pin || new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "pin" }) });
+  pin.setLngLat([lon, lat]).addTo(map);
+  const ex = Object.assign(document.createElement("div"), { className: "exp", innerHTML: "<i></i><span>Exposed wind read here</span>" });
+  expo = expo || new maplibregl.Marker({ element: ex, anchor: "left", offset: [-10, 0] });
+  expo.setLngLat([p.exposed.lon, p.exposed.lat]).addTo(map);
+  map.getSource("link").setData({ type: "Feature", geometry: { type: "LineString", coordinates: [[lon, lat], [p.exposed.lon, p.exposed.lat]] } });
+  $("place").textContent = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? "E" : "W"}`;
+  const run = new Date(area.fc.run_utc.replace("Z", ":00Z"));
+  $("src").textContent = `${area.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. Exposed wind is read at the nearest model water cell, ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles away (the orange ring on the chart).`;
+  $("panel").hidden = false;
+  window.place = rose.show(p);
+  // keep the tapped spot in the part of the chart the panel does not cover
+  const phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
+  map.easeTo({ center: [lon, lat], padding: phone ? { bottom: box.height } : { right: box.width + 12 }, duration: 350 });
+}
+$("close").onclick = () => { rose.stop(); $("panel").hidden = true; map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint("Tap the water inside the outlined area"); };
+addEventListener("resize", () => rose.redraw());
+start().catch(err => { console.error(err); hint("Could not load the chart or the area data", true); });
+</script>
+</body>
+</html>
