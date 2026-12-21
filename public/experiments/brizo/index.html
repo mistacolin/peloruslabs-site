@@ -98,7 +98,7 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
     <div class="mono">Brizo &middot; anchorage rose &middot; prototype</div>
     <div class="ctl">
       <div class="tabs" id="themes" role="group" aria-label="Theme"><button data-t="dark">Dark</button><button data-t="light">Light</button><button data-t="night">Night</button></div>
-      <div class="tabs" id="views" role="group" aria-label="Layout"><button data-v="two">Two roses</button><button data-v="one">One rose</button></div>
+      <div class="tabs" id="views" role="group" aria-label="Layout"><button data-v="one">One rose</button><button data-v="two">Two roses</button></div>
       <div class="tabs" id="tabs" role="group" aria-label="Anchorage"></div>
     </div>
   </header>
@@ -203,7 +203,7 @@ const fmtT = (d, o) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, ...o }).
 const localHour = d => +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hour12: false }).format(d) % 24;
 
 
-let view = "two", showFp = false;
+let view = "one", showFp = false;
 const sector = (r0, r1, a0, a1) => { const f = q => q.map(n => n.toFixed(1)).join(","), big = a1 - a0 > 180 ? 1 : 0;
   return `M${f(xy(a0, r1))}A${r1},${r1} 0 ${big} 1 ${f(xy(a1, r1))}L${f(xy(a1, r0))}A${r0},${r0} 0 ${big} 0 ${f(xy(a0, r0))}Z`; };
 function d3ticks(max, step) { const o = []; for (let t = step; t <= max + 1e-9; t += step) o.push(+t.toFixed(2)); return o; }
@@ -418,7 +418,7 @@ function setView(v) { view = v; $("roses").classList.toggle("one", v === "one");
 [...$("views").children].forEach(b => b.onclick = () => setView(b.dataset.v));
 function setTheme(t) { document.documentElement.dataset.theme = t; [...$("themes").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.t === t)); drawStrip(); setHour(hi); }
 [...$("themes").children].forEach(b => b.onclick = () => setTheme(b.dataset.t));
-setPlace(0); setTheme("dark"); setWindow(0, 48, "48"); setView(new URLSearchParams(location.search).get("view") === "one" ? "one" : "two");
+setPlace(0); setTheme("dark"); setWindow(0, 48, "48"); setView(new URLSearchParams(location.search).get("view") === "two" ? "two" : "one");
 </script>
 </body>
 </html>
