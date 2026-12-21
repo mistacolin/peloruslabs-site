@@ -16,7 +16,7 @@ Then open http://127.0.0.1:4173. The dev server serves `public/` the same way Gi
 
 ## Hosting
 
-GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`. The workflow publishes the `public/` folder as is. DNS stays at the domain registrar; only the web records point at GitHub Pages.
+GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`. The workflow publishes the `public/` folder as is. DNS is hosted at Cloudflare (moved from GoDaddy on 2026-12-21; the domain registration and email stay at GoDaddy). Every record is DNS only, not proxied, so GitHub Pages keeps issuing the certificate.
 
 ## To do before go-live
 
@@ -26,9 +26,11 @@ GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`
 - [x] Set the custom domain on the repo, wait for the certificate, turn on "Enforce HTTPS".
 - [ ] The store listing URLs are on aelos.app (`/`, `/privacy`, `/support`); see the `aelos-site` repo. Nothing on this site goes into App Store Connect or Play Console.
 
-## To do at app release
+## Cache busting
 
-- [ ] Update the "Coming soon" line on the Aelos card on `/`.
+GitHub Pages lets browsers keep each file for ten minutes. The pages link `site.css` and `theme.js` with a `?v=N` suffix so a deploy is not shown with an old stylesheet. When you change either file, raise the number in `public/index.html` and `public/404.html`.
+
+The hero photo has two sizes: `hero-sailboat.webp` (2000px) for wide screens and `hero-sailboat-1400.webp` for narrow ones. Replace both together.
 
 ## Rules
 

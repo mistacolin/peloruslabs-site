@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pelorus Labs: software for sailors</title>
-<meta name="description" content="Pelorus Labs LLC is a Washington company that designs and builds software for sailors. We make Aelos, an instrument display for sailboats.">
+<title>Pelorus Labs: software for sailors, by sailors</title>
+<meta name="description" content="Pelorus Labs LLC is a small Seattle studio that builds software for sailors, by sailors. Makers of Aelos.">
 <meta name="theme-color" content="#080b0f">
 <link rel="canonical" href="https://peloruslabs.co/">
-<meta property="og:title" content="Pelorus Labs: software for sailors">
-<meta property="og:description" content="A Washington company that designs and builds software for sailors. Makers of Aelos.">
+<meta property="og:title" content="Pelorus Labs: software for sailors, by sailors">
+<meta property="og:description" content="A small Seattle studio that builds software for sailors, by sailors. Makers of Aelos.">
 <meta property="og:url" content="https://peloruslabs.co/">
 <meta property="og:type" content="website">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="preload" href="/img/hero-sailboat.webp" as="image" type="image/webp">
-<link rel="preload" href="/fonts/Geist-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
-<script src="/js/theme.js"></script>
-<link rel="stylesheet" href="/css/site.css">
+<link rel="preload" href="/img/hero-sailboat.webp" as="image" type="image/webp" media="(min-width: 52.01rem)">
+<link rel="preload" href="/img/hero-sailboat-1400.webp" as="image" type="image/webp" media="(max-width: 52rem)">
+<link rel="preload" href="/fonts/Geist-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/js/theme.js?v=2"></script>
+<link rel="stylesheet" href="/css/site.css?v=2">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -28,7 +29,6 @@
       <span>Pelorus Labs</span>
     </a>
     <nav aria-label="Main">
-      <a href="https://aelos.app">Aelos</a>
       <a href="#contact">Contact</a>
     </nav>
   </div>
@@ -39,69 +39,35 @@
 <section class="hero">
   <div class="wrap">
     <div class="rise">
-      <p class="label">Pelorus Labs LLC <b>/</b> Seattle, Washington</p>
-      <h1>Software for <em>sailors.</em></h1>
-      <p class="lede">Pelorus Labs is a small Seattle studio that designs and builds software for the boats we sail.</p>
-      <div class="actions">
-        <a class="cta" href="#products">What we make</a>
-        <a class="cta ghost" href="#contact">Contact</a>
-      </div>
+      <h1>Software for sailors, <em>by sailors.</em></h1>
+      <p class="lede">Pelorus Labs is a small Seattle studio. We build the software we want on our own boats.</p>
     </div>
   </div>
 </section>
 
-<section class="band product" id="products" aria-labelledby="products-h">
+<section class="band product" aria-labelledby="products-h">
   <div class="wrap">
-    <p class="label">What we make</p>
     <h2 id="products-h">One product so far.</h2>
     <a class="product-card" href="https://aelos.app">
       <img src="/img/aelos-icon.webp" width="72" height="72" alt="">
       <div class="body">
         <div class="name">Aelos</div>
-        <p>An instrument display for sailboats. It turns a phone or tablet into wind, depth, speed and heading gauges, fed by the Wi-Fi gateway already on board.</p>
-        <span class="soon">Coming soon to the App Store and Google Play</span>
+        <p>Your boat's instruments, in your pocket.</p>
       </div>
       <span class="go">aelos.app <span aria-hidden="true">&#8599;</span></span>
     </a>
   </div>
 </section>
 
-<section class="band" aria-labelledby="how-h">
-  <div class="wrap">
-    <p class="label">How we build</p>
-    <h2 id="how-h">Design-led software for a place where mistakes cost.</h2>
-    <p class="lede">Marine software is usually built by engineers for engineers. We start from the helm: what you need to know, how fast you need to read it, and what happens when the data is wrong.</p>
-    <div class="tiles">
-      <div class="tile">
-        <span class="label"><b>01</b> Legibility</span>
-        <h3>Read it at a glance</h3>
-        <p>Light, dark and a red night mode. Large numerals, steady needles, and smoothing you can tune so gauges stop twitching with every gust.</p>
-      </div>
-      <div class="tile">
-        <span class="label"><b>02</b> Honesty</span>
-        <h3>Stale data looks stale</h3>
-        <p>When a sensor drops out, the display says so. A number that is no longer true is never shown as a confident one.</p>
-      </div>
-      <div class="tile">
-        <span class="label"><b>03</b> Independence</span>
-        <h3>Works with no internet</h3>
-        <p>Everything runs on the boat's own network. No account needed, no ads, no analytics. Your boat's data is yours.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section class="band" aria-labelledby="co-h">
   <div class="wrap">
-    <p class="label">The company</p>
     <h2 id="co-h">A small studio on Puget Sound.</h2>
-    <p class="lede">Pelorus Labs LLC is a Washington limited liability company based in Seattle. A pelorus is the sighting ring a navigator uses to take a bearing: a simple, exact tool that tells you where something really is. That is the standard we hold our software to.</p>
-    <dl class="facts">
+    <p class="lede">A pelorus is the sighting ring a navigator uses to take a bearing: a simple, exact tool that tells you where something really is. That is the standard we hold our software to.</p>
+    <dl class="facts" id="contact">
       <div><dt>Legal name</dt><dd>Pelorus Labs LLC</dd></div>
       <div><dt>Based in</dt><dd>Seattle, Washington, USA</dd></div>
-      <div><dt>What we make</dt><dd><a href="https://aelos.app">Aelos</a><small>Instrument display for sailboats, for iPhone, iPad and Android</small></dd></div>
-      <div id="contact"><dt>Contact</dt><dd><a href="mailto:support@peloruslabs.co">support@peloruslabs.co</a><small>Product help, questions and press. See <a href="https://aelos.app/support">Aelos support</a> for common answers.</small></dd></div>
-      <div><dt>Privacy</dt><dd><a href="mailto:privacy@peloruslabs.co">privacy@peloruslabs.co</a><small>Read the <a href="https://aelos.app/privacy">Aelos privacy policy</a>.</small></dd></div>
+      <div><dt>Contact</dt><dd><a href="mailto:support@peloruslabs.co">support@peloruslabs.co</a></dd></div>
+      <div><dt>Privacy</dt><dd><a href="mailto:privacy@peloruslabs.co">privacy@peloruslabs.co</a></dd></div>
     </dl>
   </div>
 </section>
@@ -110,15 +76,9 @@
 
 <footer>
   <div class="wrap">
-    <div>
-      <p class="legal">Pelorus Labs LLC</p>
-      <p>Seattle, Washington, USA</p>
-      <p>&copy; 2026 Pelorus Labs LLC. All rights reserved.</p>
-    </div>
+    <span>&copy; 2026 Pelorus Labs LLC</span>
     <nav aria-label="Footer">
       <a href="https://aelos.app">Aelos</a>
-      <a href="https://aelos.app/support">Aelos support</a>
-      <a href="https://aelos.app/privacy">Aelos privacy</a>
       <a href="mailto:support@peloruslabs.co">Contact</a>
     </nav>
   </div>
