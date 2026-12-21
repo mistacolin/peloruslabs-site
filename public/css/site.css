@@ -77,8 +77,8 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 /* Small instrument-style label */
 .label {
   font: 400 0.75rem/1 var(--mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+ 
   color: var(--fog);
 }
 .label b { color: var(--wind); font-weight: 400; }
@@ -89,13 +89,13 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 /* ---------- Header ---------- */
 .masthead { border-bottom: 1px solid var(--line-soft); }
 .masthead .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.1rem; }
-.brand { display: inline-flex; align-items: center; gap: 0.7rem; text-decoration: none; color: var(--chalk); font: 400 0.8125rem/1 var(--mono); letter-spacing: 0.22em; text-transform: uppercase; white-space: nowrap; }
+.brand { display: inline-flex; align-items: center; gap: 0.7rem; text-decoration: none; color: var(--chalk); font: 600 1rem/1 var(--sans); letter-spacing: -0.01em; white-space: nowrap; }
 .brand svg { width: 1.5rem; height: 1.5rem; flex: none; }
 .brand svg circle:first-child { stroke: var(--mist); }
 .brand svg path { stroke: var(--wind); }
 .brand svg circle:last-child { fill: var(--wind); }
 .masthead nav { display: flex; gap: clamp(0.9rem, 3vw, 2rem); }
-.masthead nav a { font: 400 0.8125rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; color: var(--fog); padding: 0.4rem 0; border-bottom: 1px solid transparent; }
+.masthead nav a { font: 400 0.9375rem/1 var(--sans); text-decoration: none; color: var(--fog); padding: 0.4rem 0; border-bottom: 1px solid transparent; }
 .masthead nav a:hover, .masthead nav a[aria-current="page"] { color: var(--chalk); border-bottom-color: var(--wind); }
 
 /* ---------- Home hero ---------- */
@@ -118,14 +118,15 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 
 .product-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: clamp(1.2rem, 3vw, 2rem); align-items: center; margin-top: 2.5rem; max-width: 52rem; padding: clamp(1.4rem, 3vw, 2rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--ink); text-decoration: none; color: var(--mist); transition: border-color .2s, transform .2s; }
 .product-card:hover { border-color: var(--wind); transform: translateY(-2px); }
-.product-card img { width: 4.5rem; height: 4.5rem; border-radius: 22%; }
+.product-card img { width: 4.5rem; height: 4.5rem; border-radius: 22%; align-self: start; }
 .product-card .name { font: 600 1.75rem/1 var(--sans); color: var(--chalk); letter-spacing: -0.02em; margin-bottom: 0.6rem; }
 .product-card p { margin: 0; font-size: 1.125rem; }
-.product-card .go { font: 400 0.8125rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--wind); white-space: nowrap; }
+.product-card .chev { width: 1.5rem; height: 1.5rem; color: var(--fog); transition: color .2s, transform .2s; }
+.product-card:hover .chev { color: var(--wind); transform: translateX(3px); }
 /* Definition-style rows (company facts, requirements) */
 .facts { margin: 2.5rem 0 0; border-top: 1px solid var(--line); max-width: 52rem; }
 .facts div { display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line-soft); }
-.facts dt { font: 400 0.75rem/1.6 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--fog); padding-top: 0.15rem; }
+.facts dt { font: 400 0.8125rem/1.6 var(--mono); letter-spacing: 0; color: var(--fog); padding-top: 0.15rem; }
 .facts dd { margin: 0; color: var(--chalk); }
 .facts dd small { display: block; color: var(--fog); font-size: 0.9375rem; }
 
@@ -136,10 +137,6 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 
 /* ---------- Footer ---------- */
 footer { padding-block: 1.5rem; font-size: 0.875rem; color: var(--fog); }
-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; }
-footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
-footer nav a { color: var(--fog); text-decoration: none; }
-footer nav a:hover { color: var(--chalk); }
 
 /* ---------- Load-in ---------- */
 @media (prefers-reduced-motion: no-preference) {
@@ -160,12 +157,10 @@ footer nav a:hover { color: var(--chalk); }
   .hero::before { background: linear-gradient(180deg, rgb(var(--ink-rgb) / calc(0.35 * var(--veil))) 0%, rgb(var(--ink-rgb) / calc(0.1 * var(--veil))) 30%, rgb(var(--ink-rgb) / 0.9) 58%, var(--ink) 75%); }
   .hero .wrap { align-items: flex-end; min-height: 44rem; padding-bottom: 3rem; }
   .hero .rise { max-width: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .product-card { grid-template-columns: auto minmax(0, 1fr); }
-  .product-card .go { grid-column: 1 / -1; }
+  .product-card { gap: 0.9rem; padding: 1.1rem; }
+  .product-card img { width: 3.25rem; height: 3.25rem; }
+  .product-card .name { font-size: 1.375rem; margin-bottom: 0.35rem; }
+  .product-card p { font-size: 0.9375rem; line-height: 1.45; }
+  .product-card .chev { width: 1.25rem; height: 1.25rem; }
   .facts div { grid-template-columns: 1fr; gap: 0.15rem; }
-}
-@media (max-width: 30rem) {
-  .brand span { letter-spacing: 0.14em; }
-  .masthead nav { gap: 0.9rem; }
-  .masthead nav a { font-size: 0.75rem; letter-spacing: 0.04em; }
 }
