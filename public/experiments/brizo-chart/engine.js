@@ -36,6 +36,8 @@ const percentile = (v, q) => { const s = [...v].sort((a, b) => a - b), p = (s.le
 const pyRound = x => { const r = Math.round(x); return Math.abs(x % 1) === 0.5 && r % 2 ? r - 1 : r; };   // Python rounds halves to even
 export const haversineKm = (la1, lo1, la2, lo2) => { const r = Math.PI / 180, a = Math.sin((la2 - la1) * r / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(a)); };
 
+// Terrain tiles store 0 for water and whole metres for land, so "land" is any cell above 0. Which cells count as land
+// is decided when the pack is built (area.json land_check.land_rule); the first pack used ground above 1.0 m only.
 export class Area {
   constructor(base, loadPixels) { this.base = base; this.loadPixels = loadPixels; this.tiles = new Map(); }
   async init() {
@@ -121,10 +123,10 @@ export class Area {
     for (let k = 0; k < 36; k++) {
       const a = k * 10 * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a); let dist = null;
       const at = d => [s.c0 + pyRound(d * sa / RES), s.r0 - pyRound(d * ca / RES)];
-      for (let d = RES; d < this.meta.ray_m - 450; d += RES) { const [c, r] = at(d); if (s.height(c, r) > 1.0) { dist = d; break; } }
+      for (let d = RES; d < this.meta.ray_m - 450; d += RES) { const [c, r] = at(d); if (s.height(c, r) > 0) { dist = d; break; } }
       if (dist === null) { fac.push(1); why.push(null); continue; }
       const tt = [], cn = [];
-      for (let d = dist; d < dist + 400; d += RES) { const [c, r] = at(d), h = s.height(c, r); if (h > 1.0) { tt.push(h); cn.push(s.trees(c, r)); } }
+      for (let d = dist; d < dist + 400; d += RES) { const [c, r] = at(d), h = s.height(c, r); if (h > 0) { tt.push(h); cn.push(s.trees(c, r)); } }
       const top = Math.max(...tt), tree = percentile(cn, 0.75);
       fac.push(interp1(dist / (top + tree), XS, RS)); why.push({ dist, terrain: top, trees: tree });
     }
@@ -140,7 +142,7 @@ export class Area {
   async spot(lat, lon) {
     if (!this.inTapArea(lat, lon)) throw { reason: "outside" };
     const s = await this.surfaces(lat, lon);
-    if (this.land(lat, lon) || s.height(s.c0, s.r0) > 1.0) throw { reason: "land" };
+    if (this.land(lat, lon) || s.height(s.c0, s.r0) > 0) throw { reason: "land" };
     const sh = this.shelter(s), rays = this.fetchRays(lat, lon), cell = this.nearestCell(lat, lon);
     return { lat, lon, water_cell_km: +haversineKm(lat, lon, cell.lat, cell.lon).toFixed(1), exposed: { lat: cell.lat, lon: cell.lon },
       shelter: sh.factor, shelter_why: sh.why, fetch_rays_m: rays, fetch_m: this.effectiveFetch(rays), exposed_fetch_m: cell.exposed_fetch_m,

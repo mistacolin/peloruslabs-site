@@ -45,17 +45,24 @@
  },
  "tz": "America/New_York",
  "tiles": [
+  "0_0",
   "0_1",
   "0_2",
   "0_3",
+  "1_0",
   "1_1",
   "1_2",
   "1_3",
+  "2_0",
   "2_1",
   "2_2",
   "2_3",
+  "3_0",
+  "3_1",
   "3_2",
   "3_3",
+  "4_0",
+  "4_1",
   "4_2",
   "5_2",
   "6_1",
@@ -67,12 +74,12 @@
   "9_0",
   "9_1"
  ],
- "terrain_built_utc": "2026-12-22T17:39Z",
+ "terrain_built_utc": "2026-12-22T18:06Z",
  "land_check": {
-  "land_in_both": 1828,
-  "mask_land_terrain_water": 13705,
-  "terrain_land_mask_water": 7,
-  "water_in_both": 230220,
-  "mask_land_missed_share": 0.882
+  "land_rule": "ground above 1.0 m, or land on the coastline mask",
+  "high_land_cells": 116645,
+  "low_land_cells": 877974,
+  "low_land_share": 0.883,
+  "low_land_with_trees_share": 0.164
  }
 }

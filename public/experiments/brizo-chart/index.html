@@ -96,7 +96,7 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
   <select class="pick" id="pick" aria-label="Go to a prepared area"><option value="">Go to an area&hellip;</option></select>
   <div class="row2">
     <button class="toggle" id="barrier" aria-pressed="false">Barrier height</button>
-    <button class="toggle" id="noaa" aria-pressed="false" title="Puget Sound has an Aelos styled chart. This shows the NOAA chart there too.">NOAA chart</button>
+    <button class="toggle" id="noaa" aria-pressed="false" title="Puget Sound shows the Aelos vector chart when zoomed in. This keeps the NOAA chart on there too.">NOAA chart</button>
   </div>
   <div class="legend" id="legend" hidden>
     <div class="label">Barrier height, ft</div>
@@ -165,7 +165,18 @@ const inBox = ([w, s, e, n], lat, lon) => lon >= w && lon <= e && lat >= s && la
 let index = [], packs = new Map(), area = null, rose = null, map, pin, expo;
 // an area's files load the first time it is needed
 const useArea = id => { if (!packs.has(id)) packs.set(id, new Area(AREAS + id + "/", loadPixels).init()); return packs.get(id); };
-const aelosHere = a => a && a.chart === "aelos" && $("noaa").getAttribute("aria-pressed") !== "true";
+// One chart at a time. The Aelos vector chart only exists for Puget Sound, and its tiles spill far past it when zoomed
+// out, so it shows only when the view is centred inside the pack and zoomed in. Everywhere else is NOAA's chart.
+const PACK = [-123.31, 46.98, -122.08, 48.60], PACK_ZOOM = 8;
+let aelosOn = null;
+function syncChart() {
+  const c = map.getCenter(), want = $("noaa").getAttribute("aria-pressed") !== "true" && map.getZoom() >= PACK_ZOOM && inBox(PACK, c.lat, c.lng);
+  if (want === aelosOn) return;
+  aelosOn = want;
+  for (const l of map.getStyle().layers) if (l.source === "enc" || l.source === "base") map.setLayoutProperty(l.id, "visibility", want ? "visible" : "none");
+  map.setLayoutProperty("noaa", "visibility", want ? "none" : "visible");
+  painted.clear();
+}
 
 async function chartStyle() {
   const s = await fetch("chart-style.json").then(r => r.json());
@@ -206,7 +217,8 @@ async function start() {
     map.addLayer({ id: "ray-land-case", type: "line", source: "ray", filter: land, layout: cap, paint: { "line-color": "#0a0e13", "line-width": 9 } });
     map.addLayer({ id: "ray", type: "line", source: "ray", filter: reach, paint: { "line-color": "#f4f7fa", "line-width": 1.5 } });
     map.addLayer({ id: "ray-land", type: "line", source: "ray", filter: land, layout: cap, paint: { "line-color": "#f4f7fa", "line-width": 6 } });
-    map.on("moveend", drawBarrier);
+    syncChart();
+    map.on("moveend", () => { syncChart(); drawBarrier(); });
     hint(TAP);
   });
   map.on("click", e => tap(e.lngLat.lat, e.lngLat.lng));
@@ -214,9 +226,7 @@ async function start() {
 function go(id) { const a = index.find(x => x.id === id); if (a) map.fitBounds([[a.tap_bbox[0], a.tap_bbox[1]], [a.tap_bbox[2], a.tap_bbox[3]]], { padding: 30, duration: 0 }); }
 $("pick").onchange = e => { go(e.target.value); e.target.value = ""; };
 // Puget Sound can show either chart. Everywhere else is NOAA only.
-$("noaa").onclick = e => { const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on);
-  for (const l of map.getStyle().layers) if (l.source === "enc" || l.source === "base") map.setLayoutProperty(l.id, "visibility", on ? "none" : "visible");
-  painted.clear(); drawBarrier(); };
+$("noaa").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); syncChart(); drawBarrier(); };
 
 const FT = 3.28084, COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
 const far = m => m < 185 ? `${Math.round(m * FT / 10) * 10} ft` : `${(m / 1852).toFixed(2)} nautical miles`;
@@ -240,7 +250,7 @@ async function paintTile(A, tx, ty, dark) {
 let barrierJob = 0;
 async function drawBarrier() {
   const on = $("barrier").getAttribute("aria-pressed") === "true", job = ++barrierJob, c0 = map.getCenter();
-  const ent = index.find(a => inBox(a.bbox, c0.lat, c0.lng)), dark = aelosHere(ent);
+  const ent = index.find(a => inBox(a.bbox, c0.lat, c0.lng)), dark = !!aelosOn;
   $("legend").hidden = !on;
   $("legend").style.setProperty("--ink", dark ? "#f4f7fa" : "#0a0e13"); $("legend").style.setProperty("--land", dark ? "#2a323a" : "#f3e6b4");
   [...$("legend").querySelectorAll(".row i")].forEach((el, k) => el.style.setProperty("--o", (dark ? ALPHA : ALPHA_LIGHT)[k]));
@@ -294,7 +304,7 @@ async function tap(lat, lon) {
     if (job !== tapJob) return;
     if (!err.reason) { console.error(err); packs.delete(ent.id); return hint("Something went wrong reading the area data", true); }
     if (err.reason === "land") { const l = await A.landAt(lat, lon);
-      return hint(l && l.terrain ? `Land: ${Math.round(l.terrain * FT)} ft of ground, ${Math.round(l.trees * FT)} ft of trees. No estimate on land.` : "No estimate here. That is land.", true); }
+      return hint(l && l.terrain ? `Land: ${l.terrain === 1 ? "under 3" : Math.round(l.terrain * FT)} ft of ground, ${Math.round(l.trees * FT)} ft of trees. No estimate on land.` : "No estimate here. That is land.", true); }
     return hint("No estimate here. Outside the prepared area.", true);
   }
   if (job !== tapJob) return;
@@ -312,11 +322,11 @@ async function tap(lat, lon) {
   map.getSource("link").setData({ type: "Feature", geometry: { type: "LineString", coordinates: [[lon, lat], [p.exposed.lon, p.exposed.lat]] } });
   $("place").textContent = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? "E" : "W"}`;
   $("where").textContent = `Estimate for this spot · ${A.meta.name}`;
-  const run = new Date(A.fc.run_utc.replace("Z", ":00Z")), lc = A.meta.land_check, low = lc ? Math.round(lc.mask_land_missed_share * 100) : 0;
+  const run = new Date(A.fc.run_utc.replace("Z", ":00Z")), lc = A.meta.land_check, low = lc ? Math.round((lc.low_land_share || 0) * 100) : 0;
   $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. Exposed wind is read at the nearest model water cell, ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles away (the orange ring on the chart).`;
   $("caveat").hidden = A.meta.id === "puget-sound";
   $("caveat").textContent = "The shelter rule has only been compared with a boat's readings in Puget Sound. Here it is untested." +
-    (low >= 10 ? ` About ${low}% of the land in this area sits within 1 m of the water or has no terrain data, and the rule treats that land as open water.` : "");
+    (low >= 10 ? ` About ${low}% of the land in this area sits within 1 m of the water. There the windbreak is mostly trees, and ground height is rounded up to 3 ft.` : "");
   $("panel").hidden = false;
   window.place = rose.show(p);
   // keep the tapped spot in the part of the chart the panel does not cover

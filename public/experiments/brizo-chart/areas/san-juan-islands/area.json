@@ -45,14 +45,21 @@
  },
  "tz": "America/Los_Angeles",
  "tiles": [
+  "0_0",
+  "0_1",
   "0_2",
   "0_3",
   "0_4",
+  "0_7",
+  "0_8",
+  "1_0",
+  "1_1",
   "1_2",
   "1_3",
   "1_4",
   "1_5",
   "1_6",
+  "2_0",
   "2_1",
   "2_2",
   "2_3",
@@ -101,12 +108,12 @@
   "7_6",
   "7_7"
  ],
- "terrain_built_utc": "2026-12-22T17:39Z",
+ "terrain_built_utc": "2026-12-22T18:07Z",
  "land_check": {
-  "land_in_both": 74212,
-  "mask_land_terrain_water": 6916,
-  "terrain_land_mask_water": 12669,
-  "water_in_both": 201115,
-  "mask_land_missed_share": 0.085
+  "land_rule": "ground above 1.0 m, or land on the coastline mask",
+  "high_land_cells": 5565953,
+  "low_land_cells": 439410,
+  "low_land_share": 0.073,
+  "low_land_with_trees_share": 0.829
  }
 }
