@@ -1,6 +1,6 @@
 {
- "id": "puget-sound-central",
- "name": "Puget Sound",
+ "id": "puget-sound",
+ "name": "Puget Sound, WA",
  "epsg": 32610,
  "cell_m": 10.0,
  "tile": 512,
@@ -33,7 +33,8 @@
    "s": 47,
    "w": -123,
    "e": -122
-  }
+  },
+  "open_west": true
  },
  "sources": [
   "Terrain: USGS 3DEP 1/3 arc-second",
@@ -376,5 +377,8 @@
   "9_8",
   "9_9"
  ],
- "terrain_built_utc": "2026-12-21T21:22Z"
+ "terrain_built_utc": "2026-12-21T21:22Z",
+ "zone": 10,
+ "chart": "aelos",
+ "tz": "America/Los_Angeles"
 }

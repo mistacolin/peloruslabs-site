@@ -1,0 +1,78 @@
+{
+ "id": "florida-keys",
+ "name": "Florida Keys, Marathon to Big Pine",
+ "epsg": 32617,
+ "zone": 17,
+ "cell_m": 10.0,
+ "tile": 512,
+ "x0": 454420.0,
+ "y0": 2742880.0,
+ "nx": 10,
+ "ny": 6,
+ "bbox": [
+  -81.45,
+  24.55,
+  -80.95,
+  24.8
+ ],
+ "tap_bbox": [
+  -81.4006,
+  24.5949,
+  -80.9994,
+  24.7551
+ ],
+ "ray_m": 5000,
+ "chart": "noaa",
+ "sources": [
+  "Terrain: USGS 3DEP 1/3 arc-second",
+  "Tree height: Meta and WRI canopy height v1 (CC BY 4.0)",
+  "Coastline: Copernicus GLO-30",
+  "Wind: NOAA RRFS"
+ ],
+ "mask": {
+  "coarse": {
+   "n": 26,
+   "s": 23,
+   "w": -83,
+   "e": -80
+  },
+  "fine": {
+   "n": 24.850555555555555,
+   "s": 24.499444444444446,
+   "w": -81.50555555555556,
+   "e": -80.89444444444445
+  }
+ },
+ "tz": "America/New_York",
+ "tiles": [
+  "0_1",
+  "0_2",
+  "0_3",
+  "1_1",
+  "1_2",
+  "1_3",
+  "2_1",
+  "2_2",
+  "2_3",
+  "3_2",
+  "3_3",
+  "4_2",
+  "5_2",
+  "6_1",
+  "6_2",
+  "7_1",
+  "7_2",
+  "8_0",
+  "8_1",
+  "9_0",
+  "9_1"
+ ],
+ "terrain_built_utc": "2026-12-22T17:39Z",
+ "land_check": {
+  "land_in_both": 1828,
+  "mask_land_terrain_water": 13705,
+  "terrain_land_mask_water": 7,
+  "water_in_both": 230220,
+  "mask_land_missed_share": 0.882
+ }
+}

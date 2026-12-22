@@ -1,6 +1,8 @@
 // The anchorage rose and its scrubber, lifted from spikes/rose-prototype/template.html (one-rose view).
 // Presentation only: it is handed a "place" from engine.js and draws it. SI inside, knots and feet at display.
-const KT = 1.94384, G = 9.81, FT = 3.28084, NS = "http://www.w3.org/2000/svg", TZ = "America/Los_Angeles";
+const KT = 1.94384, G = 9.81, FT = 3.28084, NS = "http://www.w3.org/2000/svg";
+let TZ = "America/Los_Angeles";
+export const setTZ = z => { TZ = z; };
 const WIND_RANGE = [0.6, 1.15], WAVE_RANGE = [0.6, 1.0];   // rough ranges from the spike checks, not measured uncertainty
 const COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
 const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };

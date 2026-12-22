@@ -23,14 +23,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--screenBg);color:
 #map{position:fixed;inset:0}
 .label{font:600 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--textTertiary)}
 .brand{position:fixed;left:12px;top:12px;z-index:3;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:8px 12px}
+#caveat[hidden]{display:none}
 .layers{position:fixed;left:12px;top:56px;z-index:3;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .toggle{font:600 13px var(--ui);background:var(--card);color:var(--textSecondary);border:1px solid var(--hair2);border-radius:12px;padding:9px 12px;cursor:pointer;min-height:40px}
 .toggle[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
+.pick{font:600 13px var(--ui);background:var(--card);color:var(--textPrimary);border:1px solid var(--hair2);border-radius:12px;padding:9px 12px;min-height:40px;max-width:230px}
+.row2{display:flex;gap:8px;flex-wrap:wrap}
+.atag{font:600 11px var(--ui);letter-spacing:.04em;color:#fff;background:var(--accent);border-radius:6px 6px 6px 0;padding:2px 7px;white-space:nowrap;cursor:pointer}
 .legend{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:10px 12px;max-width:230px}
 .legend[hidden]{display:none}
 .legend .row{display:flex;margin-top:8px;border-radius:4px;overflow:hidden;border:1px solid var(--hair2)}
-.legend .row i{flex:1;height:12px;background:#2a323a;position:relative}
-.legend .row i::after{content:"";position:absolute;inset:0;background:var(--num);opacity:var(--o)}
+.legend .row i{flex:1;height:12px;background:var(--land,#2a323a);position:relative}
+.legend .row i::after{content:"";position:absolute;inset:0;background:var(--ink,#f4f7fa);opacity:var(--o)}
 .legend .ticks{display:flex;justify-content:space-between;font:400 10.5px var(--mono);color:var(--textTertiary);margin-top:4px}
 .legend p{font-size:12px;color:var(--textTertiary);margin:6px 0 0;line-height:1.35}
 .why{font-size:13.5px;color:var(--textSecondary);margin:10px 0 0;padding:10px 12px;background:var(--card2);border:1px solid var(--hair);border-radius:14px}
@@ -89,19 +93,23 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
 <div id="map" aria-label="Nautical chart"></div>
 <div class="brand label">Brizo &middot; chart prototype</div>
 <div class="layers">
-  <button class="toggle" id="barrier" aria-pressed="false">Barrier height</button>
+  <select class="pick" id="pick" aria-label="Go to a prepared area"><option value="">Go to an area&hellip;</option></select>
+  <div class="row2">
+    <button class="toggle" id="barrier" aria-pressed="false">Barrier height</button>
+    <button class="toggle" id="noaa" aria-pressed="false" title="Puget Sound has an Aelos styled chart. This shows the NOAA chart there too.">NOAA chart</button>
+  </div>
   <div class="legend" id="legend" hidden>
     <div class="label">Barrier height, ft</div>
     <div class="row"><i style="--o:.06"></i><i style="--o:.16"></i><i style="--o:.28"></i><i style="--o:.42"></i><i style="--o:.58"></i></div>
     <div class="ticks"><span>0</span><span>50</span><span>100</span><span>200</span><span>400+</span></div>
-    <p>Height above the water of the ground plus its trees, as the model sees it. Brighter land is a taller windbreak. Tap land to read it.</p>
+    <p>Height above the water of the ground plus its trees, as the model sees it. Stronger tint is a taller windbreak. Tap land to read it.</p>
   </div>
 </div>
-<div class="hint" id="hint">Loading the area&hellip;</div>
+<div class="hint" id="hint">Loading&hellip;</div>
 
 <aside class="panel" id="panel" hidden aria-live="polite">
   <div class="head">
-    <div><div class="label">Estimate for this spot</div><h1 id="place"></h1></div>
+    <div><div class="label" id="where">Estimate for this spot</div><h1 id="place"></h1></div>
     <button class="x" id="close" aria-label="Close the estimate">Close</button>
   </div>
   <div class="when" id="when"></div>
@@ -122,6 +130,7 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
   </div>
   <div class="bar"><span class="label">Peak in window</span><button class="peak" id="peakW"></button><button class="peak" id="peakH"></button></div>
   <p class="fine" id="src"></p>
+  <p class="fine" id="caveat" hidden></p>
   <p class="fine">The solid shape is this hour and the lighter shape is the strongest it gets from each direction over the window. Both models are untuned first passes. Local wind waves only: no swell, tide, gust shelter or night valley winds.</p>
   <div class="warn">Research prototype. Not for navigation or anchoring decisions.</div>
 </aside>
@@ -130,12 +139,17 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
 <script src="vendor/pmtiles.js"></script>
 <script type="module">
 import { Area } from "./engine.js";
-import { makeRose } from "./rose.js";
+import { makeRose, setTZ } from "./rose.js";
 const $ = id => document.getElementById(id);
-const here = new URL(".", location.href).href;
-// Where the chart pack lives: beside the page when run locally, the hosted Aelos pack otherwise. ?charts=https://... overrides.
-const HOSTED = "https://auth.aelos.app/storage/v1/object/public/charts/puget-sound/";   // the Aelos chart pack, already public
-const CHARTS = new URLSearchParams(location.search).get("charts") || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? here + "charts/" : HOSTED);
+const here = new URL(".", location.href).href, Q = new URLSearchParams(location.search);
+// The Aelos chart pack (Puget Sound only): beside the page when run locally, the hosted pack otherwise. ?charts=https://... overrides.
+const HOSTED = "https://auth.aelos.app/storage/v1/object/public/charts/puget-sound/";   // already public
+const CHARTS = Q.get("charts") || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? here + "charts/" : HOSTED);
+// Every other US chart comes live from NOAA's public chart display service, drawn in NOAA's own paper chart style.
+const NOAA = "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer" +
+  "?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=0,1,2,3,4,5,6,7&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=true";
+// Prepared areas: one folder each. ?areas=https://... points at another copy.
+const AREAS = Q.get("areas") || here + "areas/";
 
 // PNG -> raw bytes. Opaque PNGs come back from a canvas exactly as stored.
 async function loadPixels(url) {
@@ -145,62 +159,79 @@ async function loadPixels(url) {
   g.drawImage(bmp, 0, 0); return { w: bmp.width, h: bmp.height, data: g.getImageData(0, 0, bmp.width, bmp.height).data };
 }
 
+const TAP = "Tap the water inside an outlined area";
 const hint = (msg, bad) => { const h = $("hint"); h.hidden = !msg; h.textContent = msg || ""; h.classList.toggle("bad", !!bad); };
-const area = window.area = new Area(here + "area/", loadPixels);
-const rose = makeRose({});
-let map, pin, expo;
+const inBox = ([w, s, e, n], lat, lon) => lon >= w && lon <= e && lat >= s && lat <= n;
+let index = [], packs = new Map(), area = null, rose = null, map, pin, expo;
+// an area's files load the first time it is needed
+const useArea = id => { if (!packs.has(id)) packs.set(id, new Area(AREAS + id + "/", loadPixels).init()); return packs.get(id); };
+const aelosHere = a => a && a.chart === "aelos" && $("noaa").getAttribute("aria-pressed") !== "true";
 
 async function chartStyle() {
   const s = await fetch("chart-style.json").then(r => r.json());
   s.glyphs = CHARTS + "fonts/{fontstack}/{range}.pbf";
   s.sources.enc = { type: "vector", url: "pmtiles://" + CHARTS + "enc.pmtiles", attribution: "NOAA ENC. Not for navigation." };
   s.sources.base = { type: "vector", url: "pmtiles://" + CHARTS + "base.pmtiles", attribution: "© OpenStreetMap" };
+  s.sources.noaa = { type: "raster", tiles: [NOAA], tileSize: 512, attribution: "NOAA chart display service" };
+  // NOAA sits under the Aelos chart layers, so it shows wherever the Aelos pack has nothing
+  const at = s.layers.findIndex(l => l.type !== "background");
+  s.layers.splice(at < 0 ? s.layers.length : at, 0, { id: "noaa", type: "raster", source: "noaa", paint: { "raster-fade-duration": 0 } });
   return s;
 }
 
 async function start() {
   maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
-  const [style] = await Promise.all([chartStyle(), area.init()]);
-  Object.assign(rose, makeRose(area.fc.wave_params));
-  rose.mount({ rose: $("rose"), scrub: $("scrub"), when: $("when"), say: $("say"), wBig: $("wBig"), wSub: $("wSub"), hBig: $("hBig"), hSub: $("hSub"),
-    peakW: $("peakW"), peakH: $("peakH"), winlab: $("winlab"), wins: $("wins"), play: $("play"), compact: () => matchMedia("(max-width:760px)").matches }, upwind);
-  const [w, s, e, n] = area.meta.tap_bbox;
-  map = window.map = new maplibregl.Map({ container: "map", style, center: [-122.52, 47.66], zoom: 10.6, maxBounds: [[-124.3, 46.5], [-121.1, 49.1]], attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+  const [style, list] = await Promise.all([chartStyle(), fetch(AREAS + "index.json").then(r => r.json())]);
+  index = list;
+  for (const a of index) $("pick").add(new Option(a.name, a.id));
+  const first = index.find(a => a.id === (Q.get("area") || "puget-sound")) || index[0];
+  map = window.map = new maplibregl.Map({ container: "map", style, bounds: [[first.tap_bbox[0], first.tap_bbox[1]], [first.tap_bbox[2], first.tap_bbox[3]]],
+    minZoom: 3, maxBounds: [[-180, 15], [-60, 73]], attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
   map.on("load", () => {
-    // the prepared area: outlined, with everything outside it dimmed
-    const ring = [[w, s], [e, s], [e, n], [w, n], [w, s]];
-    map.addSource("area", { type: "geojson", data: { type: "FeatureCollection", features: [
-      { type: "Feature", properties: { k: "out" }, geometry: { type: "Polygon", coordinates: [[[-130, 44], [-118, 44], [-118, 52], [-130, 52], [-130, 44]], ring] } },
-      { type: "Feature", properties: { k: "edge" }, geometry: { type: "LineString", coordinates: ring } }] } });
-    map.addLayer({ id: "area-out", type: "fill", source: "area", filter: ["==", ["get", "k"], "out"], paint: { "fill-color": "#0a0e13", "fill-opacity": .55 } });
-    map.addLayer({ id: "area-edge", type: "line", source: "area", filter: ["==", ["get", "k"], "edge"], paint: { "line-color": "#1f93ff", "line-width": 1.5, "line-dasharray": [3, 2] } });
+    // every prepared area, outlined and named
+    const ring = ([w, s, e, n]) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+    map.addSource("areas", { type: "geojson", data: { type: "FeatureCollection", features: index.map(a => ({ type: "Feature", properties: { id: a.id }, geometry: { type: "LineString", coordinates: ring(a.tap_bbox) } })) } });
+    map.addLayer({ id: "areas-case", type: "line", source: "areas", paint: { "line-color": "#0a0e13", "line-width": 4, "line-opacity": .5 } });
+    map.addLayer({ id: "areas", type: "line", source: "areas", paint: { "line-color": "#1f93ff", "line-width": 2, "line-dasharray": [3, 2] } });
+    for (const a of index) { const el = Object.assign(document.createElement("div"), { className: "atag", textContent: a.name }); el.onclick = ev => { ev.stopPropagation(); go(a.id); };
+      new maplibregl.Marker({ element: el, anchor: "bottom-left" }).setLngLat([a.tap_bbox[0], a.tap_bbox[3]]).addTo(map); }
     map.addSource("link", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    map.addLayer({ id: "link", type: "line", source: "link", paint: { "line-color": "#f59324", "line-width": 1.5, "line-dasharray": [1, 2] } });
-    // upwind line for the hour on show: thin to the shore, thick across the land the rule measures
+    map.addLayer({ id: "link", type: "line", source: "link", paint: { "line-color": "#f59324", "line-width": 2, "line-dasharray": [1, 2] } });
+    // upwind line for the hour on show: thin to the shore, thick across the land the rule measures. Cased so it reads on light and dark charts.
     map.addSource("ray", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    map.addLayer({ id: "ray", type: "line", source: "ray", filter: ["==", ["get", "k"], "reach"], paint: { "line-color": "#f4f7fa", "line-width": 1.5 } });
-    map.addLayer({ id: "ray-land", type: "line", source: "ray", filter: ["==", ["get", "k"], "land"], layout: { "line-cap": "round" }, paint: { "line-color": "#f4f7fa", "line-width": 6 } });
+    const reach = ["==", ["get", "k"], "reach"], land = ["==", ["get", "k"], "land"], cap = { "line-cap": "round" };
+    map.addLayer({ id: "ray-case", type: "line", source: "ray", filter: reach, paint: { "line-color": "#0a0e13", "line-width": 4 } });
+    map.addLayer({ id: "ray-land-case", type: "line", source: "ray", filter: land, layout: cap, paint: { "line-color": "#0a0e13", "line-width": 9 } });
+    map.addLayer({ id: "ray", type: "line", source: "ray", filter: reach, paint: { "line-color": "#f4f7fa", "line-width": 1.5 } });
+    map.addLayer({ id: "ray-land", type: "line", source: "ray", filter: land, layout: cap, paint: { "line-color": "#f4f7fa", "line-width": 6 } });
     map.on("moveend", drawBarrier);
-    hint("Tap the water inside the outlined area");
+    hint(TAP);
   });
   map.on("click", e => tap(e.lngLat.lat, e.lngLat.lng));
 }
+function go(id) { const a = index.find(x => x.id === id); if (a) map.fitBounds([[a.tap_bbox[0], a.tap_bbox[1]], [a.tap_bbox[2], a.tap_bbox[3]]], { padding: 30, duration: 0 }); }
+$("pick").onchange = e => { go(e.target.value); e.target.value = ""; };
+// Puget Sound can show either chart. Everywhere else is NOAA only.
+$("noaa").onclick = e => { const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on);
+  for (const l of map.getStyle().layers) if (l.source === "enc" || l.source === "base") map.setLayoutProperty(l.id, "visibility", on ? "none" : "visible");
+  painted.clear(); drawBarrier(); };
 
 const FT = 3.28084, COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
 const far = m => m < 185 ? `${Math.round(m * FT / 10) * 10} ft` : `${(m / 1852).toFixed(2)} nautical miles`;
 let spot = null, tag = null, arrow = null;
 
 // ---- barrier height overlay: drawn here from the same terrain tiles the engine reads ----
-const STEPS_FT = [50, 100, 200, 400], ALPHA = [.06, .16, .28, .42, .58], painted = new Map();
-async function paintTile(tx, ty) {
-  const k = `${tx}_${ty}`; if (painted.has(k)) return painted.get(k);
-  const t = await area.tile(tx, ty), n = area.meta.tile, c = new OffscreenCanvas(n, n);
-  const g = c.getContext("2d"), img = g.createImageData(n, n), d = t.data, o = img.data;
+// Light ink on the dark Aelos chart, dark ink on NOAA's light chart.
+const STEPS_FT = [50, 100, 200, 400], ALPHA = [.06, .16, .28, .42, .58], ALPHA_LIGHT = [.08, .22, .38, .54, .70], painted = new Map();
+async function paintTile(A, tx, ty, dark) {
+  const k = `${A.meta.id}_${tx}_${ty}_${dark}`; if (painted.has(k)) return painted.get(k);
+  const t = await A.tile(tx, ty), n = A.meta.tile, c = new OffscreenCanvas(n, n);
+  const g = c.getContext("2d"), img = g.createImageData(n, n), d = t.data, o = img.data, ink = dark ? [244, 247, 250] : [10, 14, 19], al = dark ? ALPHA : ALPHA_LIGHT;
   for (let i = 0; i < n * n * 4; i += 4) { const h = d[i] * 256 + d[i + 1]; if (!h) continue;
     const b = (h + d[i + 2]) * FT; let q = 0; while (q < 4 && b >= STEPS_FT[q]) q++;
-    o[i] = 244; o[i + 1] = 247; o[i + 2] = 250; o[i + 3] = ALPHA[q] * 255; }
+    o[i] = ink[0]; o[i + 1] = ink[1]; o[i + 2] = ink[2]; o[i + 3] = al[q] * 255; }
   g.putImageData(img, 0, 0);
   if (painted.size > 80) painted.delete(painted.keys().next().value);
   painted.set(k, c); return c;
@@ -208,24 +239,29 @@ async function paintTile(tx, ty) {
 // One image for everything in view. (Several image layers at once blacked out the chart under them in MapLibre 4.7.1.)
 let barrierJob = 0;
 async function drawBarrier() {
-  const on = $("barrier").getAttribute("aria-pressed") === "true", job = ++barrierJob;
+  const on = $("barrier").getAttribute("aria-pressed") === "true", job = ++barrierJob, c0 = map.getCenter();
+  const ent = index.find(a => inBox(a.bbox, c0.lat, c0.lng)), dark = aelosHere(ent);
   $("legend").hidden = !on;
-  const b = map.getBounds(), want = on ? area.tilesIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()) : [];
+  $("legend").style.setProperty("--ink", dark ? "#f4f7fa" : "#0a0e13"); $("legend").style.setProperty("--land", dark ? "#2a323a" : "#f3e6b4");
+  [...$("legend").querySelectorAll(".row i")].forEach((el, k) => el.style.setProperty("--o", (dark ? ALPHA : ALPHA_LIGHT)[k]));
   const clear = () => { if (map.getLayer("barrier")) { map.removeLayer("barrier"); map.removeSource("barrier"); } };
+  if (!on || !ent) return clear();
+  const A = await useArea(ent.id), b = map.getBounds(), want = A.tilesIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
+  if (job !== barrierJob) return;
   if (!want.length) return clear();
   if (want.length > 80) { clear(); if ($("panel").hidden) hint("Zoom in to see barrier height"); return; }
   const xs = want.map(t => t[0]), ys = want.map(t => t[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), nx = Math.max(...xs) - x0 + 1, ny = Math.max(...ys) - y0 + 1;
-  const px = Math.min(area.meta.tile, Math.floor(2048 / Math.max(nx, ny))), c = document.createElement("canvas"); c.width = nx * px; c.height = ny * px;
+  const px = Math.min(A.meta.tile, Math.floor(2048 / Math.max(nx, ny))), c = document.createElement("canvas"); c.width = nx * px; c.height = ny * px;
   const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
-  const tiles = await Promise.all(want.map(async ([tx, ty]) => [tx, ty, await paintTile(tx, ty)]));
+  const tiles = await Promise.all(want.map(async ([tx, ty]) => [tx, ty, await paintTile(A, tx, ty, dark)]));
   if (job !== barrierJob) return;                      // the chart moved again while tiles were loading
   for (const [tx, ty, im] of tiles) g.drawImage(im, (tx - x0) * px, (ty - y0) * px, px, px);
-  const tl = area.tileCorners(x0, y0), br = area.tileCorners(x0 + nx - 1, y0 + ny - 1), tr = area.tileCorners(x0 + nx - 1, y0), bl = area.tileCorners(x0, y0 + ny - 1);
+  const tl = A.tileCorners(x0, y0), br = A.tileCorners(x0 + nx - 1, y0 + ny - 1), tr = A.tileCorners(x0 + nx - 1, y0), bl = A.tileCorners(x0, y0 + ny - 1);
   const src = { url: c.toDataURL(), coordinates: [tl[0], tr[1], br[2], bl[3]] };
   if (map.getSource("barrier")) map.getSource("barrier").updateImage(src);
   else { map.addSource("barrier", { type: "image", ...src });
     map.addLayer({ id: "barrier", type: "raster", source: "barrier", paint: { "raster-fade-duration": 0 } }, "enc-depcnt"); }
-  if ($("panel").hidden && $("hint").textContent.startsWith("Zoom in")) hint("Tap the water inside the outlined area");
+  if ($("panel").hidden && $("hint").textContent.startsWith("Zoom in")) hint(TAP);
 }
 $("barrier").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); drawBarrier(); };
 
@@ -248,17 +284,26 @@ function upwind(h) {
   $("why").innerHTML = `<b>Upwind (${dir}):</b> land ${far(w.dist)} away, about <b>${Math.round(tall * FT)} ft</b> tall (${Math.round(w.terrain * FT)} ft of ground, ${Math.round(w.trees * FT)} ft of trees). That is ${(w.dist / tall).toFixed(0)} barrier heights off. The rule shelters most near 5 heights and not at all past 30.`;
 }
 
+let tapJob = 0;
 async function tap(lat, lon) {
-  let p;
-  try { p = await area.spot(lat, lon); }
+  const ent = index.find(a => inBox(a.tap_bbox, lat, lon)), job = ++tapJob;
+  if (!ent) return hint(index.some(a => inBox(a.bbox, lat, lon)) ? "No estimate here. Too close to the edge of the prepared area." : "No estimate here yet. Estimates only work inside the outlined areas.", true);
+  let p, A;
+  try { if (!packs.has(ent.id)) hint(`Loading ${ent.name}…`); A = await useArea(ent.id); p = await A.spot(lat, lon); }
   catch (err) {
-    if (!err.reason) { console.error(err); return hint("Something went wrong reading the area data", true); }
-    if (err.reason === "land") { const l = await area.landAt(lat, lon);
+    if (job !== tapJob) return;
+    if (!err.reason) { console.error(err); packs.delete(ent.id); return hint("Something went wrong reading the area data", true); }
+    if (err.reason === "land") { const l = await A.landAt(lat, lon);
       return hint(l && l.terrain ? `Land: ${Math.round(l.terrain * FT)} ft of ground, ${Math.round(l.trees * FT)} ft of trees. No estimate on land.` : "No estimate here. That is land.", true); }
     return hint("No estimate here. Outside the prepared area.", true);
   }
-  spot = p;
+  if (job !== tapJob) return;
+  area = window.area = A; spot = p;
   hint("");
+  const tz = A.meta.tz || "America/Los_Angeles"; setTZ(tz);
+  if (!rose) { rose = makeRose(A.fc.wave_params);
+    rose.mount({ rose: $("rose"), scrub: $("scrub"), when: $("when"), say: $("say"), wBig: $("wBig"), wSub: $("wSub"), hBig: $("hBig"), hSub: $("hSub"),
+      peakW: $("peakW"), peakH: $("peakH"), winlab: $("winlab"), wins: $("wins"), play: $("play"), compact: () => matchMedia("(max-width:760px)").matches }, upwind); }
   pin = pin || new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "pin" }) });
   pin.setLngLat([lon, lat]).addTo(map);
   const ex = Object.assign(document.createElement("div"), { className: "exp", innerHTML: "<i></i><span>Exposed wind read here</span>" });
@@ -266,17 +311,21 @@ async function tap(lat, lon) {
   expo.setLngLat([p.exposed.lon, p.exposed.lat]).addTo(map);
   map.getSource("link").setData({ type: "Feature", geometry: { type: "LineString", coordinates: [[lon, lat], [p.exposed.lon, p.exposed.lat]] } });
   $("place").textContent = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? "E" : "W"}`;
-  const run = new Date(area.fc.run_utc.replace("Z", ":00Z"));
-  $("src").textContent = `${area.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. Exposed wind is read at the nearest model water cell, ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles away (the orange ring on the chart).`;
+  $("where").textContent = `Estimate for this spot · ${A.meta.name}`;
+  const run = new Date(A.fc.run_utc.replace("Z", ":00Z")), lc = A.meta.land_check, low = lc ? Math.round(lc.mask_land_missed_share * 100) : 0;
+  $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. Exposed wind is read at the nearest model water cell, ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles away (the orange ring on the chart).`;
+  $("caveat").hidden = A.meta.id === "puget-sound";
+  $("caveat").textContent = "The shelter rule has only been compared with a boat's readings in Puget Sound. Here it is untested." +
+    (low >= 10 ? ` About ${low}% of the land in this area sits within 1 m of the water or has no terrain data, and the rule treats that land as open water.` : "");
   $("panel").hidden = false;
   window.place = rose.show(p);
   // keep the tapped spot in the part of the chart the panel does not cover
   const phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
   map.easeTo({ center: [lon, lat], padding: phone ? { bottom: box.height } : { right: box.width + 12 }, duration: 350 });
 }
-$("close").onclick = () => { rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); if (tag) tag.remove(); if (arrow) arrow.remove(); map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint("Tap the water inside the outlined area"); };
-addEventListener("resize", () => rose.redraw());
-start().catch(err => { console.error(err); hint("Could not load the chart or the area data", true); });
+$("close").onclick = () => { if (rose) rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); if (tag) tag.remove(); if (arrow) arrow.remove(); if (pin) pin.remove(); if (expo) expo.remove(); map.getSource("link").setData({ type: "FeatureCollection", features: [] }); map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint(TAP); };
+addEventListener("resize", () => rose && rose.redraw());
+start().catch(err => { console.error(err); hint("Could not load the chart or the area list", true); });
 </script>
 </body>
 </html>

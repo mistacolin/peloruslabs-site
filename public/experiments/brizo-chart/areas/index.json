@@ -1,0 +1,92 @@
+[
+ {
+  "id": "annapolis",
+  "name": "Chesapeake Bay near Annapolis, MD",
+  "bbox": [
+   -76.62,
+   38.78,
+   -76.2,
+   39.08
+  ],
+  "tap_bbox": [
+   -76.5623,
+   38.8249,
+   -76.2577,
+   39.0351
+  ],
+  "chart": "noaa",
+  "tz": "America/New_York"
+ },
+ {
+  "id": "casco-bay",
+  "name": "Casco Bay, ME",
+  "bbox": [
+   -70.3,
+   43.58,
+   -69.85,
+   43.9
+  ],
+  "tap_bbox": [
+   -70.2378,
+   43.6249,
+   -69.9122,
+   43.8551
+  ],
+  "chart": "noaa",
+  "tz": "America/New_York"
+ },
+ {
+  "id": "florida-keys",
+  "name": "Florida Keys, Marathon to Big Pine",
+  "bbox": [
+   -81.45,
+   24.55,
+   -80.95,
+   24.8
+  ],
+  "tap_bbox": [
+   -81.4006,
+   24.5949,
+   -80.9994,
+   24.7551
+  ],
+  "chart": "noaa",
+  "tz": "America/New_York"
+ },
+ {
+  "id": "puget-sound",
+  "name": "Puget Sound, WA",
+  "bbox": [
+   -123.0,
+   47.04,
+   -122.0,
+   48.458
+  ],
+  "tap_bbox": [
+   -122.9332,
+   47.0849,
+   -122.0668,
+   48.4131
+  ],
+  "chart": "aelos",
+  "tz": "America/Los_Angeles"
+ },
+ {
+  "id": "san-juan-islands",
+  "name": "San Juan Islands, WA",
+  "bbox": [
+   -123.25,
+   48.4,
+   -122.7,
+   48.8
+  ],
+  "tap_bbox": [
+   -123.1821,
+   48.4449,
+   -122.7679,
+   48.7551
+  ],
+  "chart": "noaa",
+  "tz": "America/Los_Angeles"
+ }
+]
