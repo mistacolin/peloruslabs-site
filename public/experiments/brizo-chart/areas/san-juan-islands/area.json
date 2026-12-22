@@ -108,12 +108,13 @@
   "7_6",
   "7_7"
  ],
- "terrain_built_utc": "2026-12-22T18:07Z",
+ "terrain_built_utc": "2026-12-22T18:40Z",
  "land_check": {
-  "land_rule": "ground above 1.0 m, or land on the coastline mask",
-  "high_land_cells": 5565953,
+  "land_rule": "land on the coastline mask, or ground above 4 m, or ground above 1 m with trees",
+  "high_land_cells": 4812302,
   "low_land_cells": 439410,
-  "low_land_share": 0.073,
+  "tide_water_km2": 75.4,
+  "low_land_share": 0.084,
   "low_land_with_trees_share": 0.829
  }
 }
