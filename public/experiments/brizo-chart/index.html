@@ -185,6 +185,11 @@ const EDGE = Q.has("edge") ? Math.max(0, +Q.get("edge") || 0) : Math.round(Math.
 document.documentElement.style.setProperty("--edge", EDGE + "px");
 // Padding measured from the screen's edges, turned into padding for the larger chart.
 const pad = (p = {}) => ({ top: EDGE + (p.top || 0), right: EDGE + (p.right || 0), bottom: EDGE + (p.bottom || 0), left: EDGE + (p.left || 0) });
+// Fit the view to a box, leaving `want` clear at each edge of the screen. MapLibre adds a fit's padding to the padding the
+// chart already holds (the margin, plus the panel once a spot is open), so only the difference is passed. Passing the
+// whole amount counted the margin and the panel twice and zoomed far out.
+const fit = (box, want, opts) => { const have = map.getPadding(), need = pad(want), side = k => Math.max(0, need[k] - (have[k] || 0));
+  map.fitBounds(box, { ...opts, padding: { top: side("top"), right: side("right"), bottom: side("bottom"), left: side("left") } }); };
 // The part of the chart that is on screen.
 const onScreen = () => { const c = map.getContainer(); return new maplibregl.LngLatBounds(map.unproject([EDGE, c.clientHeight - EDGE]), map.unproject([c.clientWidth - EDGE, EDGE])); };
 // an area's files load the first time it is needed
@@ -275,7 +280,7 @@ async function start() {
   });
   map.on("click", e => tap(e.lngLat.lat, e.lngLat.lng));
 }
-function go(id) { const a = index.find(x => x.id === id); if (a) map.fitBounds([[a.tap_bbox[0], a.tap_bbox[1]], [a.tap_bbox[2], a.tap_bbox[3]]], { padding: pad({ top: 30, right: 30, bottom: 30, left: 30 }), duration: 0 }); }
+function go(id) { const a = index.find(x => x.id === id); if (a) fit([[a.tap_bbox[0], a.tap_bbox[1]], [a.tap_bbox[2], a.tap_bbox[3]]], { top: 30, right: 30, bottom: 30, left: 30 }, { duration: 0 }); }
 $("pick").onchange = e => { go(e.target.value); e.target.value = ""; };
 // Puget Sound can show either chart. Everywhere else is NOAA only.
 $("noaa").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); syncChart(); drawBarrier(); };
@@ -378,8 +383,8 @@ function showCell(on) {
   map.getSource("cell").setData(on && cs.length ? { type: "FeatureCollection", features: cs.map(c => ({ type: "Feature", properties: { o: +(0.04 + 0.22 * c.share / top).toFixed(3), lo: +(0.25 + 0.55 * c.share / top).toFixed(3) },
     geometry: { type: "Polygon", coordinates: [[...c.ring, c.ring[0]]] } })) } : EMPTY);
   if (on && cs.length) { const pts = [...cs.flatMap(c => c.ring), [spot.lon, spot.lat]], v = onScreen(), phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
-    if (!pts.every(c => v.contains(c))) map.fitBounds([[Math.min(...pts.map(c => c[0])), Math.min(...pts.map(c => c[1]))], [Math.max(...pts.map(c => c[0])), Math.max(...pts.map(c => c[1]))]],
-      { padding: pad({ top: 60, left: 40, bottom: phone ? box.height + 30 : 60, right: phone ? 40 : box.width + 40 }), duration: 400, maxZoom: map.getZoom() }); }
+    if (!pts.every(c => v.contains(c))) fit([[Math.min(...pts.map(c => c[0])), Math.min(...pts.map(c => c[1]))], [Math.max(...pts.map(c => c[0])), Math.max(...pts.map(c => c[1]))]],
+      { top: 60, left: 40, bottom: phone ? box.height + 30 : 60, right: phone ? 40 : box.width + 40 }, { duration: 400, maxZoom: map.getZoom() }); }
 }
 $("say").addEventListener("click", e => { if (e.target.closest("[data-open]")) showCell($("say").dataset.cell !== "on"); });
 // Where the open water wind came from, in words. The blend leans toward squares that are close and open.
