@@ -7,8 +7,13 @@
 // The page supplies loadPixels(url) -> Promise<{ w, h, data }> (RGBA bytes), so this file never touches the DOM.
 
 const XS = [0, 5, 10, 20, 30], RS = [0.45, 0.35, 0.5, 0.8, 1.0];   // windbreak rule: distance in barrier heights -> wind factor
-const OPEN_M = 3000;   // mean effective fetch a forecast cell needs to count as "open water"
-const NEAR_KM = 8;     // how far to look for one before settling for the most open cell nearby
+// Open water wind is a blend of the forecast cells around the spot, so it changes smoothly as the spot moves and
+// never switches from one cell to another. Each cell's say is (how open it is) x (how close it is). All three numbers
+// are first guesses, named so they can be tuned against a boat's readings.
+const OPEN_FULL_M = 6000;  // mean effective fetch at which a forecast cell counts as fully open water
+const OPEN_POWER = 2;      // how hard an enclosed cell is marked down: say = (fetch / OPEN_FULL_M) ^ OPEN_POWER, capped at 1
+const REACH_KM = 12;       // a cell's say fades to nothing at this distance (stretched where the nearest cell is far off)
+const SHOW_SHARE = 0.9, SHOW_MAX = 12;   // the page draws the heaviest cells, enough to cover this much of the blend
 const RAY_STEP_DEG = 5, SPREAD_DEG = 45, FETCH_STEP_M = 30, FETCH_MAX_M = 60000;
 
 // WGS84 -> UTM (Krueger series). The zone comes from the area pack.
@@ -53,7 +58,7 @@ export class Area {
     this.have = new Set(this.meta.tiles || []);
     this.cells = this.fc.cells.filter(c => c.exposed_fetch_m);
     // A model "water" cell is 3 km wide and its centre can sit on real land, or deep inside a bay. Mark each one, so the
-    // exposed reading can prefer a cell whose centre is on the water and that is open to a fair distance.
+    // open water blend can leave out cells centred on land and lean on the ones that are open to a fair distance.
     for (const c of this.cells) { c.on_land = this.land(c.lat, c.lon); c.open_m = c.exposed_fetch_m.reduce((a, b) => a + b, 0) / c.exposed_fetch_m.length; }
     return this;
   }
@@ -137,32 +142,41 @@ export class Area {
     }
     return { factor: fac.map((_, k) => +((fac[(k + 35) % 36] + fac[k] + fac[(k + 1) % 36]) / 3).toFixed(3)), why };
   }
-  // nearest forecast cell passing a test (default: any usable cell)
-  nearestCell(lat, lon, ok = () => true) {
-    const k = Math.cos(lat * Math.PI / 180); let best = null, bd = Infinity;
-    for (const c of this.cells) { if (!ok(c)) continue; const d = (c.lat - lat) ** 2 + ((c.lon - lon) * k) ** 2; if (d < bd) { bd = d; best = c; } }
-    return best;
-  }
-  // Where "exposed" is read by default. Within NEAR_KM: the nearest cell that is on the water and open (mean fetch of
-  // OPEN_M or more), else the most open cell on the water. Failing that, the nearest on the water, then the nearest
-  // of any. An assumption, tunable, and the user can drag the dot to overrule it.
-  exposedCell(lat, lon) {
-    const near = c => !c.on_land && haversineKm(lat, lon, c.lat, c.lon) <= NEAR_KM;
-    const open = this.nearestCell(lat, lon, c => near(c) && c.open_m >= OPEN_M); if (open) return open;
-    const best = this.cells.filter(near).sort((a, b) => b.open_m - a.open_m)[0];
-    return best || this.nearestCell(lat, lon, c => !c.on_land) || this.nearestCell(lat, lon);
+  // Where the open water wind comes from: every forecast cell whose centre is on the water, weighted by openness
+  // and closeness (see the constants at the top). Returns [{ c, w, km }], weights summing to 1, heaviest first.
+  // The reach stretches to twice the distance of the nearest cell, so a spot far from any cell still gets one
+  // and the answer stays continuous.
+  exposedBlend(lat, lon) {
+    let pool = this.cells.filter(c => !c.on_land); if (!pool.length) pool = this.cells;
+    const at = pool.map(c => ({ c, km: haversineKm(lat, lon, c.lat, c.lon) }));
+    const reach = Math.max(REACH_KM, 2 * Math.min(...at.map(a => a.km)));
+    for (const a of at) a.w = Math.min(a.c.open_m / OPEN_FULL_M, 1) ** OPEN_POWER * Math.max(0, 1 - a.km / reach) ** 2;
+    let sum = at.reduce((t, a) => t + a.w, 0);
+    if (!(sum > 0)) { const n = at.reduce((b, a) => a.km < b.km ? a : b); n.w = sum = 1; }   // every cell in reach has zero fetch: take the nearest
+    return at.filter(a => a.w > 0).map(a => ({ c: a.c, km: a.km, w: a.w / sum })).sort((a, b) => b.w - a.w);
   }
   inTapArea(lat, lon) { const [w, s, e, n] = this.meta.tap_bbox; return lon >= w && lon <= e && lat >= s && lat <= n; }
   // The answer for one spot. Throws { reason } when there is nothing honest to say.
-  // cell: read exposed wind from this forecast cell instead of the automatic choice (the user moved the dot).
-  async spot(lat, lon, cell = null) {
+  async spot(lat, lon) {
     if (!this.inTapArea(lat, lon)) throw { reason: "outside" };
     const s = await this.surfaces(lat, lon);
     if (this.land(lat, lon) || s.height(s.c0, s.r0) > 0) throw { reason: "land" };
-    const sh = this.shelter(s), rays = this.fetchRays(lat, lon), picked = !!cell; cell = cell || this.exposedCell(lat, lon);
-    return { lat, lon, water_cell_km: +haversineKm(lat, lon, cell.lat, cell.lon).toFixed(1), exposed: { lat: cell.lat, lon: cell.lon, picked, on_land: cell.on_land, open_m: Math.round(cell.open_m), ring: cell.ring, land_share: cell.land_share, nbr_land: cell.nbr_land },
-      shelter: sh.factor, shelter_why: sh.why, fetch_rays_m: rays, fetch_m: this.effectiveFetch(rays), exposed_fetch_m: cell.exposed_fetch_m,
-      hours: this.fc.times.map((t, i) => ({ t, ws: cell.ws[i], wd: cell.wd[i], gust: cell.gust[i] })) };
+    const sh = this.shelter(s), rays = this.fetchRays(lat, lon), mix = this.exposedBlend(lat, lon), top = mix[0];
+    const mean = f => mix.reduce((t, m) => t + m.w * f(m), 0), R = Math.PI / 180;
+    // Speed and gust are weighted means. Direction is the weighted mean of the wind vectors, so cells that disagree
+    // on direction do not cancel each other's speed.
+    const hours = this.fc.times.map((t, i) => {
+      const u = mean(m => m.c.ws[i] * Math.sin(m.c.wd[i] * R)), v = mean(m => m.c.ws[i] * Math.cos(m.c.wd[i] * R));
+      return { t, ws: +mean(m => m.c.ws[i]).toFixed(2), wd: (Math.round(Math.atan2(u, v) / R) + 360) % 360, gust: +mean(m => m.c.gust[i]).toFixed(2) };
+    });
+    const shown = []; let cover = 0; for (const m of mix) { if (cover >= SHOW_SHARE || shown.length >= SHOW_MAX) break; shown.push(m); cover += m.w; }
+    return { lat, lon, water_cell_km: +mean(m => m.km).toFixed(1),
+      exposed: { lat: top.c.lat, lon: top.c.lon, on_land: top.c.on_land, open_m: Math.round(mean(m => m.c.open_m)), land_share: +mean(m => m.c.land_share || 0).toFixed(2),
+        nbr_land: top.c.nbr_land, count: shown.length, shown_share: +cover.toFixed(2), top_share: +top.w.toFixed(2), top_km: +top.km.toFixed(1), top_open_m: Math.round(top.c.open_m),
+        nearest_km: +Math.min(...mix.map(m => m.km)).toFixed(1), nearest_open_m: Math.round(mix.reduce((b, m) => m.km < b.km ? m : b).c.open_m),
+        cells: shown.map(m => ({ ring: m.c.ring, share: +m.w.toFixed(3), km: +m.km.toFixed(1), open_m: Math.round(m.c.open_m) })) },
+      shelter: sh.factor, shelter_why: sh.why, fetch_rays_m: rays, fetch_m: this.effectiveFetch(rays),
+      exposed_fetch_m: top.c.exposed_fetch_m.map((_, k) => Math.round(mean(m => m.c.exposed_fetch_m[k]))), hours };
   }
 }
 export { utm, utmInv };

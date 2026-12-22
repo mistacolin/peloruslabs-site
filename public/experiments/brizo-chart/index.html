@@ -95,7 +95,7 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
 <div class="layers">
   <select class="pick" id="pick" aria-label="Go to a prepared area"><option value="">Go to an area&hellip;</option></select>
   <div class="row2">
-    <button class="toggle" id="barrier" aria-pressed="false">Barrier height</button>
+    <button class="toggle" id="barrier" aria-pressed="true">Barrier height</button>
     <button class="toggle" id="noaa" aria-pressed="false" title="Prepared areas show a vector chart when zoomed in. This keeps the NOAA chart on instead.">NOAA chart</button>
   </div>
   <div class="legend" id="legend" hidden>
@@ -214,10 +214,10 @@ async function start() {
     map.addLayer({ id: "areas", type: "line", source: "areas", paint: { "line-color": "#1f93ff", "line-width": 2, "line-dasharray": [3, 2] } });
     for (const a of index) { const el = Object.assign(document.createElement("div"), { className: "atag", textContent: a.name }); el.onclick = ev => { ev.stopPropagation(); go(a.id); };
       new maplibregl.Marker({ element: el, anchor: "bottom-left" }).setLngLat([a.tap_bbox[0], a.tap_bbox[3]]).addTo(map); }
-    // The forecast grid square the open water wind came from. Hidden until the open water figure is tapped.
+    // The forecast grid squares the open water wind is blended from. Hidden until the open water figure is tapped.
     map.addSource("cell", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    map.addLayer({ id: "cell-fill", type: "fill", source: "cell", paint: { "fill-color": "#f59324", "fill-opacity": 0.14 } });
-    map.addLayer({ id: "cell-line", type: "line", source: "cell", paint: { "line-color": "#f59324", "line-width": 1.5, "line-opacity": 0.7 } });
+    map.addLayer({ id: "cell-fill", type: "fill", source: "cell", paint: { "fill-color": "#f59324", "fill-opacity": ["get", "o"] } });
+    map.addLayer({ id: "cell-line", type: "line", source: "cell", paint: { "line-color": "#f59324", "line-width": 1.5, "line-opacity": ["get", "lo"] } });
     // upwind line for the hour on show: thin to the shore, thick across the land the rule measures. Cased so it reads on light and dark charts.
     map.addSource("ray", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     const reach = ["==", ["get", "k"], "reach"], land = ["==", ["get", "k"], "land"], cap = { "line-cap": "round" };
@@ -225,7 +225,7 @@ async function start() {
     map.addLayer({ id: "ray-land-case", type: "line", source: "ray", filter: land, layout: cap, paint: { "line-color": "#0a0e13", "line-width": 9 } });
     map.addLayer({ id: "ray", type: "line", source: "ray", filter: reach, paint: { "line-color": "#f4f7fa", "line-width": 1.5 } });
     map.addLayer({ id: "ray-land", type: "line", source: "ray", filter: land, layout: cap, paint: { "line-color": "#f4f7fa", "line-width": 6 } });
-    syncChart();
+    syncChart(); drawBarrier();   // barrier height is on from the start
     map.on("moveend", () => { syncChart(); drawBarrier(); });
     hint(TAP);
   });
@@ -256,7 +256,7 @@ async function paintTile(A, tx, ty, dark) {
 }
 // One image for everything in view. (Several image layers at once blacked out the chart under them in MapLibre 4.7.1.)
 let barrierJob = 0;
-async function drawBarrier() {
+async function drawBarrier(asked = false) {
   const on = $("barrier").getAttribute("aria-pressed") === "true", job = ++barrierJob, c0 = map.getCenter();
   const ent = index.find(a => inBox(a.bbox, c0.lat, c0.lng)), dark = !!aelosOn;
   $("legend").hidden = !on;
@@ -267,7 +267,7 @@ async function drawBarrier() {
   const A = await useArea(ent.id), b = map.getBounds(), want = A.tilesIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
   if (job !== barrierJob) return;
   if (!want.length) return clear();
-  if (want.length > 80) { clear(); if ($("panel").hidden) hint("Zoom in to see barrier height"); return; }
+  if (want.length > 80) { clear(); if (asked && $("panel").hidden) hint("Zoom in to see barrier height"); return; }   // on by default, so only say this when the button was just pressed
   const xs = want.map(t => t[0]), ys = want.map(t => t[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), nx = Math.max(...xs) - x0 + 1, ny = Math.max(...ys) - y0 + 1;
   const px = Math.min(A.meta.tile, Math.floor(2048 / Math.max(nx, ny))), c = document.createElement("canvas"); c.width = nx * px; c.height = ny * px;
   const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
@@ -281,7 +281,7 @@ async function drawBarrier() {
     map.addLayer({ id: "barrier", type: "raster", source: "barrier", paint: { "raster-fade-duration": 0 } }, "enc-depcnt"); }
   if ($("panel").hidden && $("hint").textContent.startsWith("Zoom in")) hint(TAP);
 }
-$("barrier").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); drawBarrier(); };
+$("barrier").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); drawBarrier(true); };
 
 // ---- the land the rule is using for the hour on show ----
 function upwind(h) {
@@ -322,18 +322,29 @@ async function tap(lat, lon) {
   const phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
   map.easeTo({ center: [lon, lat], padding: phone ? { bottom: box.height } : { right: box.width + 12 }, duration: 350 });
 }
-// The open water wind is the forecast for one square of the model's own grid. Show that square only when asked.
-// Nothing here can be moved: the engine picks the square.
+// The open water wind is a blend of the forecast for several squares of the model's own grid. Show them only when
+// asked, each tinted by how much it counts. Nothing here can be moved: the engine weighs the squares.
 const EMPTY = { type: "FeatureCollection", features: [] };
 function showCell(on) {
   $("say").dataset.cell = on ? "on" : "";
-  const r = spot && spot.exposed.ring, b = $("say").querySelector("[data-open]");
+  const cs = spot ? spot.exposed.cells.filter(c => c.ring) : [], b = $("say").querySelector("[data-open]");
   if (b) b.setAttribute("aria-pressed", !!on);
-  map.getSource("cell").setData(on && r ? { type: "Feature", geometry: { type: "Polygon", coordinates: [[...r, r[0]]] } } : EMPTY);
-  if (on && r) { const v = map.getBounds(); if (!r.every(c => v.contains(c))) map.fitBounds([[Math.min(...r.map(c => c[0]), spot.lon), Math.min(...r.map(c => c[1]), spot.lat)], [Math.max(...r.map(c => c[0]), spot.lon), Math.max(...r.map(c => c[1]), spot.lat)]],
-      { padding: { top: 60, left: 40, bottom: matchMedia("(max-width:760px)").matches ? $("panel").getBoundingClientRect().height + 30 : 60, right: matchMedia("(max-width:760px)").matches ? 40 : $("panel").getBoundingClientRect().width + 40 }, duration: 400, maxZoom: map.getZoom() }); }
+  const top = cs.length ? cs[0].share : 1;
+  map.getSource("cell").setData(on && cs.length ? { type: "FeatureCollection", features: cs.map(c => ({ type: "Feature", properties: { o: +(0.04 + 0.22 * c.share / top).toFixed(3), lo: +(0.25 + 0.55 * c.share / top).toFixed(3) },
+    geometry: { type: "Polygon", coordinates: [[...c.ring, c.ring[0]]] } })) } : EMPTY);
+  if (on && cs.length) { const pts = [...cs.flatMap(c => c.ring), [spot.lon, spot.lat]], v = map.getBounds(), phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
+    if (!pts.every(c => v.contains(c))) map.fitBounds([[Math.min(...pts.map(c => c[0])), Math.min(...pts.map(c => c[1]))], [Math.max(...pts.map(c => c[0])), Math.max(...pts.map(c => c[1]))]],
+      { padding: { top: 60, left: 40, bottom: phone ? box.height + 30 : 60, right: phone ? 40 : box.width + 40 }, duration: 400, maxZoom: map.getZoom() }); }
 }
 $("say").addEventListener("click", e => { if (e.target.closest("[data-open]")) showCell($("say").dataset.cell !== "on"); });
+// Where the open water wind came from, in words. The blend leans toward squares that are close and open.
+function openWaterNote(p) {
+  const x = p.exposed, nm = km => (km / 1.852).toFixed(1), n = x.cells.length;
+  const from = n === 1 ? `Open water wind is the forecast for one square of the model's grid, about 1.6 nautical miles across and ${nm(x.top_km)} nautical miles from this spot.`
+    : `Open water wind is a blend of the forecast for the model's grid squares around this spot, each about 1.6 nautical miles across. Closer and more open squares count for more. The one that counts most is ${nm(x.top_km)} nautical miles away and is ${Math.round(x.top_share * 100)}% of the blend.`;
+  const land = x.land_share >= 0.25 ? ` About ${Math.round(x.land_share * 100)}% of the area blended is land on the chart, though the model treats it as water.` : "";
+  return `${from} Tap the open water figure to see ${n === 1 ? "it" : `the ${n} that count most`} on the chart.${land}`;
+}
 function present(p) {
   const A = area, lat = p.lat, lon = p.lon; spot = p;
   hint("");
@@ -347,7 +358,7 @@ function present(p) {
   $("place").textContent = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? "E" : "W"}`;
   $("where").textContent = `Estimate for this spot · ${A.meta.name}`;
   const run = new Date(A.fc.run_utc.replace("Z", ":00Z")), lc = A.meta.land_check, low = lc ? Math.round((lc.low_land_share || 0) * 100) : 0;
-  $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. Open water wind is the forecast for one square of the model's grid, about 1.6 nautical miles across and ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles from this spot. Tap the open water figure to see it on the chart.${p.exposed.land_share >= 0.25 ? ` About ${Math.round(p.exposed.land_share * 100)}% of that square is land on the chart, though the model treats it as water.` : ""}`;
+  $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. ${openWaterNote(p)}`;
   $("caveat").hidden = A.meta.id === "puget-sound";
   $("caveat").textContent = "The shelter rule has only been compared with a boat's readings in Puget Sound. Here it is untested." +
     (low >= 10 ? ` About ${low}% of the land in this area sits within 1 m of the water. There the windbreak is mostly trees, and ground height is rounded up to 3 ft.` : "");
