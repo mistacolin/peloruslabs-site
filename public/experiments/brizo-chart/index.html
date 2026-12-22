@@ -20,7 +20,13 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--screenBg);color:var(--textPrimary);font-family:var(--ui);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
-#map{position:fixed;inset:0}
+/* The chart is drawn larger than the screen by --edge on every side, so the tiles just outside the view are already
+   loaded when it is dragged. Its controls and attribution are pushed back in by the same amount. */
+#map{position:fixed;inset:calc(-1 * var(--edge,0px))}
+#map .maplibregl-ctrl-top-left,#map .maplibregl-ctrl-bottom-left{left:var(--edge,0px)}
+#map .maplibregl-ctrl-top-right,#map .maplibregl-ctrl-bottom-right{right:var(--edge,0px)}
+#map .maplibregl-ctrl-top-left,#map .maplibregl-ctrl-top-right{top:var(--edge,0px)}
+#map .maplibregl-ctrl-bottom-left,#map .maplibregl-ctrl-bottom-right{bottom:var(--edge,0px)}
 .label{font:600 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--textTertiary)}
 .brand{position:fixed;left:12px;top:12px;z-index:3;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:8px 12px}
 #caveat[hidden]{display:none}
@@ -163,6 +169,14 @@ const TAP = "Tap the water inside an outlined area";
 const hint = (msg, bad) => { const h = $("hint"); h.hidden = !msg; h.textContent = msg || ""; h.classList.toggle("bad", !!bad); };
 const inBox = ([w, s, e, n], lat, lon) => lon >= w && lon <= e && lat >= s && lat <= n;
 let index = [], packs = new Map(), area = null, rose = null, map, pin;
+// How far the chart extends past the screen on each side (see #map in the styles). About half a chart tile on a desktop,
+// less on a phone, where the extra drawing costs more. Add ?edge=0 to turn it off.
+const EDGE = Q.has("edge") ? Math.max(0, +Q.get("edge") || 0) : Math.round(Math.min(256, Math.max(128, 0.2 * Math.min(innerWidth, innerHeight))));
+document.documentElement.style.setProperty("--edge", EDGE + "px");
+// Padding measured from the screen's edges, turned into padding for the larger chart.
+const pad = (p = {}) => ({ top: EDGE + (p.top || 0), right: EDGE + (p.right || 0), bottom: EDGE + (p.bottom || 0), left: EDGE + (p.left || 0) });
+// The part of the chart that is on screen.
+const onScreen = () => { const c = map.getContainer(); return new maplibregl.LngLatBounds(map.unproject([EDGE, c.clientHeight - EDGE]), map.unproject([c.clientWidth - EDGE, EDGE])); };
 // an area's files load the first time it is needed
 const useArea = id => { if (!packs.has(id)) packs.set(id, new Area(AREAS + id + "/", loadPixels).init()); return packs.get(id); };
 // One chart at a time. Where a vector chart pack exists (built with the Aelos chart pipeline, drawn in the Aelos style) it
@@ -203,7 +217,7 @@ async function start() {
   for (const a of index) $("pick").add(new Option(a.name, a.id));
   const first = index.find(a => a.id === (Q.get("area") || "puget-sound")) || index[0];
   map = window.map = new maplibregl.Map({ container: "map", style, bounds: [[first.tap_bbox[0], first.tap_bbox[1]], [first.tap_bbox[2], first.tap_bbox[3]]],
-    minZoom: 3, maxBounds: [[-180, 15], [-60, 73]], attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+    fitBoundsOptions: { padding: pad() }, minZoom: 3, maxBounds: [[-180, 15], [-60, 73]], attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
   map.on("load", () => {
@@ -231,7 +245,7 @@ async function start() {
   });
   map.on("click", e => tap(e.lngLat.lat, e.lngLat.lng));
 }
-function go(id) { const a = index.find(x => x.id === id); if (a) map.fitBounds([[a.tap_bbox[0], a.tap_bbox[1]], [a.tap_bbox[2], a.tap_bbox[3]]], { padding: 30, duration: 0 }); }
+function go(id) { const a = index.find(x => x.id === id); if (a) map.fitBounds([[a.tap_bbox[0], a.tap_bbox[1]], [a.tap_bbox[2], a.tap_bbox[3]]], { padding: pad({ top: 30, right: 30, bottom: 30, left: 30 }), duration: 0 }); }
 $("pick").onchange = e => { go(e.target.value); e.target.value = ""; };
 // Puget Sound can show either chart. Everywhere else is NOAA only.
 $("noaa").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); syncChart(); drawBarrier(); };
@@ -251,7 +265,7 @@ async function paintTile(A, tx, ty, dark) {
     const b = (h + d[i + 2]) * FT; let q = 0; while (q < 4 && b >= STEPS_FT[q]) q++;
     o[i] = ink[0]; o[i + 1] = ink[1]; o[i + 2] = ink[2]; o[i + 3] = al[q] * 255; }
   g.putImageData(img, 0, 0);
-  if (painted.size > 80) painted.delete(painted.keys().next().value);
+  if (painted.size > 240) painted.delete(painted.keys().next().value);
   painted.set(k, c); return c;
 }
 // One image for everything in view. (Several image layers at once blacked out the chart under them in MapLibre 4.7.1.)
@@ -267,7 +281,8 @@ async function drawBarrier(asked = false) {
   const A = await useArea(ent.id), b = map.getBounds(), want = A.tilesIn(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
   if (job !== barrierJob) return;
   if (!want.length) return clear();
-  if (want.length > 80) { clear(); if (asked && $("panel").hidden) hint("Zoom in to see barrier height"); return; }   // on by default, so only say this when the button was just pressed
+  const box = map.getContainer(), room = box.clientWidth * box.clientHeight / Math.max(1, (box.clientWidth - 2 * EDGE) * (box.clientHeight - 2 * EDGE));
+  if (want.length > 80 * room) { clear(); if (asked && $("panel").hidden) hint("Zoom in to see barrier height"); return; }   // on by default, so only say this when the button was just pressed
   const xs = want.map(t => t[0]), ys = want.map(t => t[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), nx = Math.max(...xs) - x0 + 1, ny = Math.max(...ys) - y0 + 1;
   const px = Math.min(A.meta.tile, Math.floor(2048 / Math.max(nx, ny))), c = document.createElement("canvas"); c.width = nx * px; c.height = ny * px;
   const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
@@ -320,7 +335,7 @@ async function tap(lat, lon) {
   present(p);
   // keep the tapped spot in the part of the chart the panel does not cover
   const phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
-  map.easeTo({ center: [lon, lat], padding: phone ? { bottom: box.height } : { right: box.width + 12 }, duration: 350 });
+  map.easeTo({ center: [lon, lat], padding: pad(phone ? { bottom: box.height } : { right: box.width + 12 }), duration: 350 });
 }
 // The open water wind is a blend of the forecast for several squares of the model's own grid. Show them only when
 // asked, each tinted by how much it counts. Nothing here can be moved: the engine weighs the squares.
@@ -332,9 +347,9 @@ function showCell(on) {
   const top = cs.length ? cs[0].share : 1;
   map.getSource("cell").setData(on && cs.length ? { type: "FeatureCollection", features: cs.map(c => ({ type: "Feature", properties: { o: +(0.04 + 0.22 * c.share / top).toFixed(3), lo: +(0.25 + 0.55 * c.share / top).toFixed(3) },
     geometry: { type: "Polygon", coordinates: [[...c.ring, c.ring[0]]] } })) } : EMPTY);
-  if (on && cs.length) { const pts = [...cs.flatMap(c => c.ring), [spot.lon, spot.lat]], v = map.getBounds(), phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
+  if (on && cs.length) { const pts = [...cs.flatMap(c => c.ring), [spot.lon, spot.lat]], v = onScreen(), phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
     if (!pts.every(c => v.contains(c))) map.fitBounds([[Math.min(...pts.map(c => c[0])), Math.min(...pts.map(c => c[1]))], [Math.max(...pts.map(c => c[0])), Math.max(...pts.map(c => c[1]))]],
-      { padding: { top: 60, left: 40, bottom: phone ? box.height + 30 : 60, right: phone ? 40 : box.width + 40 }, duration: 400, maxZoom: map.getZoom() }); }
+      { padding: pad({ top: 60, left: 40, bottom: phone ? box.height + 30 : 60, right: phone ? 40 : box.width + 40 }), duration: 400, maxZoom: map.getZoom() }); }
 }
 $("say").addEventListener("click", e => { if (e.target.closest("[data-open]")) showCell($("say").dataset.cell !== "on"); });
 // Where the open water wind came from, in words. The blend leans toward squares that are close and open.
@@ -365,7 +380,7 @@ function present(p) {
   $("panel").hidden = false;
   window.place = rose.show(p);
 }
-$("close").onclick = () => { if (rose) rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); if (tag) tag.remove(); if (arrow) arrow.remove(); if (pin) pin.remove(); showCell(false); map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint(TAP); };
+$("close").onclick = () => { if (rose) rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); if (tag) tag.remove(); if (arrow) arrow.remove(); if (pin) pin.remove(); showCell(false); map.easeTo({ padding: pad(), duration: 250 }); hint(TAP); };
 addEventListener("resize", () => rose && rose.redraw());
 start().catch(err => { console.error(err); hint("Could not load the chart or the area list", true); });
 </script>
