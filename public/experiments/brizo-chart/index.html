@@ -74,8 +74,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 svg text{font-family:var(--mono);font-feature-settings:"tnum"}
 /* chart markers */
 .pin{width:22px;height:22px;border-radius:50%;background:var(--num);border:5px solid var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.5)}
-.exp{display:flex;align-items:center;gap:6px;pointer-events:none}
-.exp i{width:14px;height:14px;border-radius:50%;border:3px solid var(--windTrue);background:var(--screenBg)}
+.exp{display:flex;align-items:center;gap:6px;cursor:grab;touch-action:none}
+.exp:active{cursor:grabbing}
+.exp i{box-sizing:content-box;box-shadow:0 0 0 8px rgba(245,147,36,.18);width:14px;height:14px;border-radius:50%;border:3px solid var(--windTrue);background:var(--screenBg)}
 .exp span{font:600 11px var(--ui);color:var(--textPrimary);background:rgba(10,14,19,.8);border-radius:6px;padding:2px 6px;white-space:nowrap}
 .tag{font:600 11px var(--ui);color:var(--textPrimary);background:rgba(10,14,19,.8);border-radius:6px;padding:2px 6px;white-space:nowrap;pointer-events:none}
 .arrow{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:14px solid var(--num);filter:drop-shadow(0 0 2px rgba(0,0,0,.8));pointer-events:none}
@@ -96,7 +97,7 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
   <select class="pick" id="pick" aria-label="Go to a prepared area"><option value="">Go to an area&hellip;</option></select>
   <div class="row2">
     <button class="toggle" id="barrier" aria-pressed="false">Barrier height</button>
-    <button class="toggle" id="noaa" aria-pressed="false" title="Puget Sound shows the Aelos vector chart when zoomed in. This keeps the NOAA chart on there too.">NOAA chart</button>
+    <button class="toggle" id="noaa" aria-pressed="false" title="Prepared areas show a vector chart when zoomed in. This keeps the NOAA chart on instead.">NOAA chart</button>
   </div>
   <div class="legend" id="legend" hidden>
     <div class="label">Barrier height, ft</div>
@@ -165,16 +166,21 @@ const inBox = ([w, s, e, n], lat, lon) => lon >= w && lon <= e && lat >= s && la
 let index = [], packs = new Map(), area = null, rose = null, map, pin, expo;
 // an area's files load the first time it is needed
 const useArea = id => { if (!packs.has(id)) packs.set(id, new Area(AREAS + id + "/", loadPixels).init()); return packs.get(id); };
-// One chart at a time. The Aelos vector chart only exists for Puget Sound, and its tiles spill far past it when zoomed
-// out, so it shows only when the view is centred inside the pack and zoomed in. Everywhere else is NOAA's chart.
-const PACK = [-123.31, 46.98, -122.08, 48.60], PACK_ZOOM = 8;
+// One chart at a time. Where a vector chart pack exists (built with the Aelos chart pipeline, drawn in the Aelos style) it
+// shows once the view is centred inside it and zoomed in. Everywhere else, and zoomed out, is NOAA's own chart image.
+// A pack's low-zoom tiles spill far past its box, which is why packs never show zoomed out.
+const PACKS = [
+  ...["san-juan-islands", "casco-bay", "annapolis", "florida-keys"].map(id => ({ id, url: here + "chart-packs/" + id + "/", zoom: 10 })),
+  { id: "puget-sound", url: CHARTS, zoom: 8, bbox: [-123.31, 46.98, -122.08, 48.60] } ];
 let aelosOn = null;
 function syncChart() {
-  const c = map.getCenter(), want = $("noaa").getAttribute("aria-pressed") !== "true" && map.getZoom() >= PACK_ZOOM && inBox(PACK, c.lat, c.lng);
+  const c = map.getCenter(), z = map.getZoom(), forced = $("noaa").getAttribute("aria-pressed") === "true";
+  const pack = forced ? null : PACKS.find(k => k.bbox && z >= k.zoom && inBox(k.bbox, c.lat, c.lng)) || null, want = pack ? pack.id : "";
   if (want === aelosOn) return;
   aelosOn = want;
-  for (const l of map.getStyle().layers) if (l.source === "enc" || l.source === "base") map.setLayoutProperty(l.id, "visibility", want ? "visible" : "none");
-  map.setLayoutProperty("noaa", "visibility", want ? "none" : "visible");
+  if (pack) { map.getSource("enc").setUrl("pmtiles://" + pack.url + "enc.pmtiles"); map.getSource("base").setUrl("pmtiles://" + pack.url + "base.pmtiles"); }
+  for (const l of map.getStyle().layers) if (l.source === "enc" || l.source === "base") map.setLayoutProperty(l.id, "visibility", pack ? "visible" : "none");
+  map.setLayoutProperty("noaa", "visibility", pack ? "none" : "visible");
   painted.clear();
 }
 
@@ -194,6 +200,7 @@ async function start() {
   maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
   const [style, list] = await Promise.all([chartStyle(), fetch(AREAS + "index.json").then(r => r.json())]);
   index = list;
+  for (const k of PACKS) if (!k.bbox) k.bbox = (index.find(a => a.id === k.id) || {}).bbox;
   for (const a of index) $("pick").add(new Option(a.name, a.id));
   const first = index.find(a => a.id === (Q.get("area") || "puget-sound")) || index[0];
   map = window.map = new maplibregl.Map({ container: "map", style, bounds: [[first.tap_bbox[0], first.tap_bbox[1]], [first.tap_bbox[2], first.tap_bbox[3]]],
@@ -308,7 +315,20 @@ async function tap(lat, lon) {
     return hint("No estimate here. Outside the prepared area.", true);
   }
   if (job !== tapJob) return;
-  area = window.area = A; spot = p;
+  area = window.area = A;
+  present(p);
+  // keep the tapped spot in the part of the chart the panel does not cover
+  const phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
+  map.easeTo({ center: [lon, lat], padding: phone ? { bottom: box.height } : { right: box.width + 12 }, duration: 350 });
+}
+// The user dragged the exposed dot: read exposed wind from the forecast cell nearest to where they dropped it.
+async function moved() {
+  if (!spot || !area) return;
+  const ll = expo.getLngLat(), cell = area.nearestCell(ll.lat, ll.lng);
+  present(await area.spot(spot.lat, spot.lon, cell));
+}
+function present(p) {
+  const A = area, lat = p.lat, lon = p.lon; spot = p;
   hint("");
   const tz = A.meta.tz || "America/Los_Angeles"; setTZ(tz);
   if (!rose) { rose = makeRose(A.fc.wave_params);
@@ -316,22 +336,20 @@ async function tap(lat, lon) {
       peakW: $("peakW"), peakH: $("peakH"), winlab: $("winlab"), wins: $("wins"), play: $("play"), compact: () => matchMedia("(max-width:760px)").matches }, upwind); }
   pin = pin || new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "pin" }) });
   pin.setLngLat([lon, lat]).addTo(map);
-  const ex = Object.assign(document.createElement("div"), { className: "exp", innerHTML: "<i></i><span>Exposed wind read here</span>" });
-  expo = expo || new maplibregl.Marker({ element: ex, anchor: "left", offset: [-10, 0] });
+  if (!expo) { const ex = Object.assign(document.createElement("div"), { className: "exp", innerHTML: "<i></i><span></span>", title: "Drag to read exposed wind somewhere else" });
+    expo = new maplibregl.Marker({ element: ex, anchor: "left", offset: [-15, 0], draggable: true }); expo.on("dragend", moved); window.expo = expo; }
+  expo.getElement().querySelector("span").textContent = p.exposed.picked ? "Exposed wind, moved by you" : "Exposed wind read here. Drag to move";
   expo.setLngLat([p.exposed.lon, p.exposed.lat]).addTo(map);
   map.getSource("link").setData({ type: "Feature", geometry: { type: "LineString", coordinates: [[lon, lat], [p.exposed.lon, p.exposed.lat]] } });
   $("place").textContent = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? "E" : "W"}`;
   $("where").textContent = `Estimate for this spot · ${A.meta.name}`;
   const run = new Date(A.fc.run_utc.replace("Z", ":00Z")), lc = A.meta.land_check, low = lc ? Math.round((lc.low_land_share || 0) * 100) : 0;
-  $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. Exposed wind is read at the nearest model water cell, ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles away (the orange ring on the chart).`;
+  $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. Exposed wind is read at the nearest model water cell, ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles away (the orange ring on the chart)${p.exposed.picked ? ", where you put it" : ""}. The forecast grid is about 1.6 nautical miles, so the ring snaps to the nearest grid point${p.exposed.on_land ? ". This point's centre is on land, though the model counts the cell as water" : ""}.`;
   $("caveat").hidden = A.meta.id === "puget-sound";
   $("caveat").textContent = "The shelter rule has only been compared with a boat's readings in Puget Sound. Here it is untested." +
     (low >= 10 ? ` About ${low}% of the land in this area sits within 1 m of the water. There the windbreak is mostly trees, and ground height is rounded up to 3 ft.` : "");
   $("panel").hidden = false;
   window.place = rose.show(p);
-  // keep the tapped spot in the part of the chart the panel does not cover
-  const phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
-  map.easeTo({ center: [lon, lat], padding: phone ? { bottom: box.height } : { right: box.width + 12 }, duration: 350 });
 }
 $("close").onclick = () => { if (rose) rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); if (tag) tag.remove(); if (arrow) arrow.remove(); if (pin) pin.remove(); if (expo) expo.remove(); map.getSource("link").setData({ type: "FeatureCollection", features: [] }); map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint(TAP); };
 addEventListener("resize", () => rose && rose.redraw());

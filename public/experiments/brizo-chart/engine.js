@@ -7,6 +7,8 @@
 // The page supplies loadPixels(url) -> Promise<{ w, h, data }> (RGBA bytes), so this file never touches the DOM.
 
 const XS = [0, 5, 10, 20, 30], RS = [0.45, 0.35, 0.5, 0.8, 1.0];   // windbreak rule: distance in barrier heights -> wind factor
+const OPEN_M = 3000;   // mean effective fetch a forecast cell needs to count as "open water"
+const NEAR_KM = 8;     // how far to look for one before settling for the most open cell nearby
 const RAY_STEP_DEG = 5, SPREAD_DEG = 45, FETCH_STEP_M = 30, FETCH_MAX_M = 60000;
 
 // WGS84 -> UTM (Krueger series). The zone comes from the area pack.
@@ -50,6 +52,9 @@ export class Area {
     this.zone = this.meta.zone || 10;
     this.have = new Set(this.meta.tiles || []);
     this.cells = this.fc.cells.filter(c => c.exposed_fetch_m);
+    // A model "water" cell is 3 km wide and its centre can sit on real land, or deep inside a bay. Mark each one, so the
+    // exposed reading can prefer a cell whose centre is on the water and that is open to a fair distance.
+    for (const c of this.cells) { c.on_land = this.land(c.lat, c.lon); c.open_m = c.exposed_fetch_m.reduce((a, b) => a + b, 0) / c.exposed_fetch_m.length; }
     return this;
   }
   // ---- coastline (fetch.py Mask.land) ----
@@ -132,19 +137,30 @@ export class Area {
     }
     return { factor: fac.map((_, k) => +((fac[(k + 35) % 36] + fac[k] + fac[(k + 1) % 36]) / 3).toFixed(3)), why };
   }
-  nearestCell(lat, lon) {
+  // nearest forecast cell passing a test (default: any usable cell)
+  nearestCell(lat, lon, ok = () => true) {
     const k = Math.cos(lat * Math.PI / 180); let best = null, bd = Infinity;
-    for (const c of this.cells) { const d = (c.lat - lat) ** 2 + ((c.lon - lon) * k) ** 2; if (d < bd) { bd = d; best = c; } }
+    for (const c of this.cells) { if (!ok(c)) continue; const d = (c.lat - lat) ** 2 + ((c.lon - lon) * k) ** 2; if (d < bd) { bd = d; best = c; } }
     return best;
+  }
+  // Where "exposed" is read by default. Within NEAR_KM: the nearest cell that is on the water and open (mean fetch of
+  // OPEN_M or more), else the most open cell on the water. Failing that, the nearest on the water, then the nearest
+  // of any. An assumption, tunable, and the user can drag the dot to overrule it.
+  exposedCell(lat, lon) {
+    const near = c => !c.on_land && haversineKm(lat, lon, c.lat, c.lon) <= NEAR_KM;
+    const open = this.nearestCell(lat, lon, c => near(c) && c.open_m >= OPEN_M); if (open) return open;
+    const best = this.cells.filter(near).sort((a, b) => b.open_m - a.open_m)[0];
+    return best || this.nearestCell(lat, lon, c => !c.on_land) || this.nearestCell(lat, lon);
   }
   inTapArea(lat, lon) { const [w, s, e, n] = this.meta.tap_bbox; return lon >= w && lon <= e && lat >= s && lat <= n; }
   // The answer for one spot. Throws { reason } when there is nothing honest to say.
-  async spot(lat, lon) {
+  // cell: read exposed wind from this forecast cell instead of the automatic choice (the user moved the dot).
+  async spot(lat, lon, cell = null) {
     if (!this.inTapArea(lat, lon)) throw { reason: "outside" };
     const s = await this.surfaces(lat, lon);
     if (this.land(lat, lon) || s.height(s.c0, s.r0) > 0) throw { reason: "land" };
-    const sh = this.shelter(s), rays = this.fetchRays(lat, lon), cell = this.nearestCell(lat, lon);
-    return { lat, lon, water_cell_km: +haversineKm(lat, lon, cell.lat, cell.lon).toFixed(1), exposed: { lat: cell.lat, lon: cell.lon },
+    const sh = this.shelter(s), rays = this.fetchRays(lat, lon), picked = !!cell; cell = cell || this.exposedCell(lat, lon);
+    return { lat, lon, water_cell_km: +haversineKm(lat, lon, cell.lat, cell.lon).toFixed(1), exposed: { lat: cell.lat, lon: cell.lon, picked, on_land: cell.on_land, open_m: Math.round(cell.open_m) },
       shelter: sh.factor, shelter_why: sh.why, fetch_rays_m: rays, fetch_m: this.effectiveFetch(rays), exposed_fetch_m: cell.exposed_fetch_m,
       hours: this.fc.times.map((t, i) => ({ t, ws: cell.ws[i], wd: cell.wd[i], gust: cell.gust[i] })) };
   }
