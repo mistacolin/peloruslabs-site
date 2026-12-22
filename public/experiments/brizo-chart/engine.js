@@ -160,7 +160,7 @@ export class Area {
     const s = await this.surfaces(lat, lon);
     if (this.land(lat, lon) || s.height(s.c0, s.r0) > 0) throw { reason: "land" };
     const sh = this.shelter(s), rays = this.fetchRays(lat, lon), picked = !!cell; cell = cell || this.exposedCell(lat, lon);
-    return { lat, lon, water_cell_km: +haversineKm(lat, lon, cell.lat, cell.lon).toFixed(1), exposed: { lat: cell.lat, lon: cell.lon, picked, on_land: cell.on_land, open_m: Math.round(cell.open_m) },
+    return { lat, lon, water_cell_km: +haversineKm(lat, lon, cell.lat, cell.lon).toFixed(1), exposed: { lat: cell.lat, lon: cell.lon, picked, on_land: cell.on_land, open_m: Math.round(cell.open_m), ring: cell.ring, land_share: cell.land_share, nbr_land: cell.nbr_land },
       shelter: sh.factor, shelter_why: sh.why, fetch_rays_m: rays, fetch_m: this.effectiveFetch(rays), exposed_fetch_m: cell.exposed_fetch_m,
       hours: this.fc.times.map((t, i) => ({ t, ws: cell.ws[i], wd: cell.wd[i], gust: cell.gust[i] })) };
   }

@@ -74,10 +74,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 svg text{font-family:var(--mono);font-feature-settings:"tnum"}
 /* chart markers */
 .pin{width:22px;height:22px;border-radius:50%;background:var(--num);border:5px solid var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.5)}
-.exp{display:flex;align-items:center;gap:6px;cursor:grab;touch-action:none}
-.exp:active{cursor:grabbing}
-.exp i{box-sizing:content-box;box-shadow:0 0 0 8px rgba(245,147,36,.18);width:14px;height:14px;border-radius:50%;border:3px solid var(--windTrue);background:var(--screenBg)}
-.exp span{font:600 11px var(--ui);color:var(--textPrimary);background:rgba(10,14,19,.8);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.open{all:unset;cursor:pointer;color:var(--textPrimary);text-decoration:underline dotted var(--windTrue);text-underline-offset:3px;border-radius:4px}
+.open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.open[aria-pressed="true"]{text-decoration-style:solid}
 .tag{font:600 11px var(--ui);color:var(--textPrimary);background:rgba(10,14,19,.8);border-radius:6px;padding:2px 6px;white-space:nowrap;pointer-events:none}
 .arrow{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:14px solid var(--num);filter:drop-shadow(0 0 2px rgba(0,0,0,.8));pointer-events:none}
 .maplibregl-ctrl-attrib{font-size:10px}
@@ -163,7 +162,7 @@ async function loadPixels(url) {
 const TAP = "Tap the water inside an outlined area";
 const hint = (msg, bad) => { const h = $("hint"); h.hidden = !msg; h.textContent = msg || ""; h.classList.toggle("bad", !!bad); };
 const inBox = ([w, s, e, n], lat, lon) => lon >= w && lon <= e && lat >= s && lat <= n;
-let index = [], packs = new Map(), area = null, rose = null, map, pin, expo;
+let index = [], packs = new Map(), area = null, rose = null, map, pin;
 // an area's files load the first time it is needed
 const useArea = id => { if (!packs.has(id)) packs.set(id, new Area(AREAS + id + "/", loadPixels).init()); return packs.get(id); };
 // One chart at a time. Where a vector chart pack exists (built with the Aelos chart pipeline, drawn in the Aelos style) it
@@ -215,8 +214,10 @@ async function start() {
     map.addLayer({ id: "areas", type: "line", source: "areas", paint: { "line-color": "#1f93ff", "line-width": 2, "line-dasharray": [3, 2] } });
     for (const a of index) { const el = Object.assign(document.createElement("div"), { className: "atag", textContent: a.name }); el.onclick = ev => { ev.stopPropagation(); go(a.id); };
       new maplibregl.Marker({ element: el, anchor: "bottom-left" }).setLngLat([a.tap_bbox[0], a.tap_bbox[3]]).addTo(map); }
-    map.addSource("link", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    map.addLayer({ id: "link", type: "line", source: "link", paint: { "line-color": "#f59324", "line-width": 2, "line-dasharray": [1, 2] } });
+    // The forecast grid square the open water wind came from. Hidden until the open water figure is tapped.
+    map.addSource("cell", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({ id: "cell-fill", type: "fill", source: "cell", paint: { "fill-color": "#f59324", "fill-opacity": 0.14 } });
+    map.addLayer({ id: "cell-line", type: "line", source: "cell", paint: { "line-color": "#f59324", "line-width": 1.5, "line-opacity": 0.7 } });
     // upwind line for the hour on show: thin to the shore, thick across the land the rule measures. Cased so it reads on light and dark charts.
     map.addSource("ray", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     const reach = ["==", ["get", "k"], "reach"], land = ["==", ["get", "k"], "land"], cap = { "line-cap": "round" };
@@ -321,12 +322,18 @@ async function tap(lat, lon) {
   const phone = matchMedia("(max-width:760px)").matches, box = $("panel").getBoundingClientRect();
   map.easeTo({ center: [lon, lat], padding: phone ? { bottom: box.height } : { right: box.width + 12 }, duration: 350 });
 }
-// The user dragged the exposed dot: read exposed wind from the forecast cell nearest to where they dropped it.
-async function moved() {
-  if (!spot || !area) return;
-  const ll = expo.getLngLat(), cell = area.nearestCell(ll.lat, ll.lng);
-  present(await area.spot(spot.lat, spot.lon, cell));
+// The open water wind is the forecast for one square of the model's own grid. Show that square only when asked.
+// Nothing here can be moved: the engine picks the square.
+const EMPTY = { type: "FeatureCollection", features: [] };
+function showCell(on) {
+  $("say").dataset.cell = on ? "on" : "";
+  const r = spot && spot.exposed.ring, b = $("say").querySelector("[data-open]");
+  if (b) b.setAttribute("aria-pressed", !!on);
+  map.getSource("cell").setData(on && r ? { type: "Feature", geometry: { type: "Polygon", coordinates: [[...r, r[0]]] } } : EMPTY);
+  if (on && r) { const v = map.getBounds(); if (!r.every(c => v.contains(c))) map.fitBounds([[Math.min(...r.map(c => c[0]), spot.lon), Math.min(...r.map(c => c[1]), spot.lat)], [Math.max(...r.map(c => c[0]), spot.lon), Math.max(...r.map(c => c[1]), spot.lat)]],
+      { padding: { top: 60, left: 40, bottom: matchMedia("(max-width:760px)").matches ? $("panel").getBoundingClientRect().height + 30 : 60, right: matchMedia("(max-width:760px)").matches ? 40 : $("panel").getBoundingClientRect().width + 40 }, duration: 400, maxZoom: map.getZoom() }); }
 }
+$("say").addEventListener("click", e => { if (e.target.closest("[data-open]")) showCell($("say").dataset.cell !== "on"); });
 function present(p) {
   const A = area, lat = p.lat, lon = p.lon; spot = p;
   hint("");
@@ -336,22 +343,18 @@ function present(p) {
       peakW: $("peakW"), peakH: $("peakH"), winlab: $("winlab"), wins: $("wins"), play: $("play"), compact: () => matchMedia("(max-width:760px)").matches }, upwind); }
   pin = pin || new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "pin" }) });
   pin.setLngLat([lon, lat]).addTo(map);
-  if (!expo) { const ex = Object.assign(document.createElement("div"), { className: "exp", innerHTML: "<i></i><span></span>", title: "Drag to read exposed wind somewhere else" });
-    expo = new maplibregl.Marker({ element: ex, anchor: "left", offset: [-15, 0], draggable: true }); expo.on("dragend", moved); window.expo = expo; }
-  expo.getElement().querySelector("span").textContent = p.exposed.picked ? "Exposed wind, moved by you" : "Exposed wind read here. Drag to move";
-  expo.setLngLat([p.exposed.lon, p.exposed.lat]).addTo(map);
-  map.getSource("link").setData({ type: "Feature", geometry: { type: "LineString", coordinates: [[lon, lat], [p.exposed.lon, p.exposed.lat]] } });
+  showCell(false);
   $("place").textContent = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? "E" : "W"}`;
   $("where").textContent = `Estimate for this spot · ${A.meta.name}`;
   const run = new Date(A.fc.run_utc.replace("Z", ":00Z")), lc = A.meta.land_check, low = lc ? Math.round((lc.low_land_share || 0) * 100) : 0;
-  $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. Exposed wind is read at the nearest model water cell, ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles away (the orange ring on the chart)${p.exposed.picked ? ", where you put it" : ""}. The forecast grid is about 1.6 nautical miles, so the ring snaps to the nearest grid point${p.exposed.on_land ? ". This point's centre is on land, though the model counts the cell as water" : ""}.`;
+  $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. Open water wind is the forecast for one square of the model's grid, about 1.6 nautical miles across and ${(p.water_cell_km / 1.852).toFixed(1)} nautical miles from this spot. Tap the open water figure to see it on the chart.${p.exposed.land_share >= 0.25 ? ` About ${Math.round(p.exposed.land_share * 100)}% of that square is land on the chart, though the model treats it as water.` : ""}`;
   $("caveat").hidden = A.meta.id === "puget-sound";
   $("caveat").textContent = "The shelter rule has only been compared with a boat's readings in Puget Sound. Here it is untested." +
     (low >= 10 ? ` About ${low}% of the land in this area sits within 1 m of the water. There the windbreak is mostly trees, and ground height is rounded up to 3 ft.` : "");
   $("panel").hidden = false;
   window.place = rose.show(p);
 }
-$("close").onclick = () => { if (rose) rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); if (tag) tag.remove(); if (arrow) arrow.remove(); if (pin) pin.remove(); if (expo) expo.remove(); map.getSource("link").setData({ type: "FeatureCollection", features: [] }); map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint(TAP); };
+$("close").onclick = () => { if (rose) rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); if (tag) tag.remove(); if (arrow) arrow.remove(); if (pin) pin.remove(); showCell(false); map.easeTo({ padding: { bottom: 0, right: 0 }, duration: 250 }); hint(TAP); };
 addEventListener("resize", () => rose && rose.redraw());
 start().catch(err => { console.error(err); hint("Could not load the chart or the area list", true); });
 </script>

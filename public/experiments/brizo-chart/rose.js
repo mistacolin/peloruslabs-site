@@ -88,8 +88,10 @@ export function makeRose(P) {
   function text() {
     const h = p.h[hi], dir = compass(h.wd);
     dom.when.textContent = fmtT(h.t, { weekday: "long", month: "short", day: "numeric", hour: "numeric" }) + (hi === 0 ? "  ·  start of forecast" : `  ·  +${hi} h`);
-    dom.say.innerHTML = h.out < 3 ? `Light air in exposed water, about <b>${h.out.toFixed(0)} kt</b>. Nothing much reaches this spot.`
-      : `Exposed water has <b>${h.out.toFixed(0)} kt from the ${dir}</b>, gusting ${h.gust.toFixed(0)}. At this spot about <b>${h.at.toFixed(0)} kt</b>, which is ${Math.round(h.f * 100)}% of the exposed wind, with sea state near <b>${ft(h.hs)} ft</b> against ${ft(h.hsx)} ft exposed.`;
+    // Lead with the estimate at the spot. The open water figure is support, and a button: it shows where it was read.
+    const open = t => `<button class="open" data-open aria-pressed="${dom.say.dataset.cell === "on"}">${t}</button>`;
+    dom.say.innerHTML = h.out < 3 ? `Light air. ${open(`Open water nearby: about ${h.out.toFixed(0)} kt`)}. Nothing much reaches this spot.`
+      : `About <b>${h.at.toFixed(0)} kt</b> here, from the ${dir}. ${open(`Open water nearby: ${h.out.toFixed(0)} kt, gusting ${h.gust.toFixed(0)}`)}. Sea state here near <b>${ft(h.hs)} ft</b>, against ${ft(h.hsx)} ft in open water.`;
     dom.wBig.textContent = h.at.toFixed(0);
     dom.wSub.textContent = `range ${(h.at * WIND_RANGE[0]).toFixed(0)} to ${Math.min(h.at * WIND_RANGE[1], h.out).toFixed(0)} · exposed ${h.out.toFixed(0)} ${dir}`;
     dom.hBig.textContent = ft(h.hs);
