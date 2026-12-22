@@ -18,6 +18,12 @@
   --paper:var(--card); --rule:var(--hair2); --ink:var(--num); --ink-2:var(--textTertiary); --wind:var(--windTrue); --wave:var(--accent); --now:var(--num);
   --ui:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,monospace;
 }
+/* Day mode: the Aelos light theme. Dusk and Night keep the dark one above. */
+:root[data-theme=light]{
+  --screenBg:#e9edf2; --card:#ffffff; --card2:#f1f4f8; --hair:rgba(16,24,40,.08); --hair2:rgba(16,24,40,.14);
+  --borderStrong:#9aa4ad; --num:#161b22; --numDim:#69727d; --textPrimary:#1a2026; --textSecondary:#3e474f; --textTertiary:#545e68;
+  --accent:#005fd1;
+}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--screenBg);color:var(--textPrimary);font-family:var(--ui);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
 /* The chart is drawn larger than the screen by --edge on every side, so the tiles just outside the view are already
@@ -71,6 +77,7 @@ h1{font-weight:600;font-size:22px;line-height:1.15;margin:4px 0 4px;letter-spaci
 .tabs{display:flex;gap:2px;background:var(--card2);border:1px solid var(--hair);border-radius:10px;padding:3px}
 .tabs button{font:600 13px var(--ui);background:transparent;color:var(--textSecondary);border:0;border-radius:7px;padding:7px 10px;cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--accent);color:var(--onAccent)}
+.modes{background:var(--card);border-color:var(--hair2);border-radius:12px}.modes button{min-height:34px;padding:7px 12px}
 .play{font:600 13px var(--ui);border:0;border-radius:10px;background:var(--accent);color:var(--onAccent);padding:9px 14px;cursor:pointer;min-width:68px}
 .peak{font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--hair2);border-radius:999px;background:var(--card2);color:var(--textSecondary);padding:6px 10px;cursor:pointer}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -79,12 +86,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .warn{margin-top:12px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--textTertiary)}
 svg text{font-family:var(--mono);font-feature-settings:"tnum"}
 /* chart markers */
-.pin{width:22px;height:22px;border-radius:50%;background:var(--num);border:5px solid var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.pin{width:22px;height:22px;border-radius:50%;background:#f4f7fa;border:5px solid var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .open{all:unset;cursor:pointer;color:var(--textPrimary);text-decoration:underline dotted var(--windTrue);text-underline-offset:3px;border-radius:4px}
 .open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .open[aria-pressed="true"]{text-decoration-style:solid}
-.tag{font:600 11px var(--ui);color:var(--textPrimary);background:rgba(10,14,19,.8);border-radius:6px;padding:2px 6px;white-space:nowrap;pointer-events:none}
-.arrow{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:14px solid var(--num);filter:drop-shadow(0 0 2px rgba(0,0,0,.8));pointer-events:none}
+.tag{font:600 11px var(--ui);color:#f7f9fa;background:rgba(10,14,19,.8);border-radius:6px;padding:2px 6px;white-space:nowrap;pointer-events:none}
+.arrow{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:14px solid #f4f7fa;filter:drop-shadow(0 0 2px rgba(0,0,0,.8));pointer-events:none}
 .maplibregl-ctrl-attrib{font-size:10px}
 @media (max-width:760px){
   .panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:58vh;border-radius:22px 22px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
@@ -103,6 +110,9 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
   <div class="row2">
     <button class="toggle" id="barrier" aria-pressed="true">Barrier height</button>
     <button class="toggle" id="noaa" aria-pressed="false" title="Prepared areas show a vector chart when zoomed in. This keeps the NOAA chart on instead.">NOAA chart</button>
+  </div>
+  <div class="tabs modes" id="modes" role="group" aria-label="Chart colours">
+    <button data-mode="day" aria-pressed="false">Day</button><button data-mode="dusk" aria-pressed="false">Dusk</button><button data-mode="night" aria-pressed="true">Night</button>
   </div>
   <div class="legend" id="legend" hidden>
     <div class="label">Barrier height, ft</div>
@@ -186,6 +196,24 @@ const PACKS = [
   ...["san-juan-islands", "casco-bay", "annapolis", "florida-keys"].map(id => ({ id, url: here + "chart-packs/" + id + "/", zoom: 10 })),
   { id: "puget-sound", url: CHARTS, zoom: 8, bbox: [-123.31, 46.98, -122.08, 48.60] } ];
 let aelosOn = null;
+// ---- chart colours: Day, Dusk, Night. The three palettes are the Aelos chart palettes, exported from its style builder.
+// The styles differ only in paint colours, so a change of mode repaints the layers in place and reloads no tiles.
+// NOAA's chart is a picture in paper colours and cannot be recoloured, so Dusk and Night only dim it.
+const NOAA_DIM = { day: 1, dusk: 0.72, night: 0.5 };     // brightest white allowed in NOAA's picture. First guesses.
+let STYLES = null, mode = (m => ["day", "dusk", "night"].includes(m) ? m : "night")(Q.get("mode") || (() => { try { return localStorage.getItem("brizo-chart-mode"); } catch { return null; } })());
+const lightInk = () => !!aelosOn && mode !== "day";     // light barrier ink on the dark charts, dark ink on Day and on NOAA
+function setMode(m, keep = true) {
+  mode = m;
+  if (keep) try { localStorage.setItem("brizo-chart-mode", m); } catch {}
+  document.documentElement.dataset.theme = m === "day" ? "light" : "dark";
+  for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.mode === m);
+  if (rose && spot) rose.redraw();                      // the rose reads its colours when it draws
+  if (!map || !STYLES) return;
+  for (const l of STYLES[m]) for (const [k, v] of Object.entries(l.paint || {})) map.setPaintProperty(l.id, k, v);
+  map.setPaintProperty("noaa", "raster-brightness-max", NOAA_DIM[m]);
+  painted.clear(); drawBarrier();
+}
+setMode(mode, false);                                   // page colours and the picker straight away; the chart follows once it has loaded
 function syncChart() {
   const c = map.getCenter(), z = map.getZoom(), forced = $("noaa").getAttribute("aria-pressed") === "true";
   const pack = forced ? null : PACKS.find(k => k.bbox && z >= k.zoom && inBox(k.bbox, c.lat, c.lng)) || null, want = pack ? pack.id : "";
@@ -198,7 +226,8 @@ function syncChart() {
 }
 
 async function chartStyle() {
-  const s = await fetch("chart-style.json").then(r => r.json());
+  const [s, day, dusk] = await Promise.all(["chart-style.json", "chart-style-day.json", "chart-style-dusk.json"].map(f => fetch(f).then(r => r.json())));
+  STYLES = { night: s.layers, day: day.layers, dusk: dusk.layers };
   s.glyphs = CHARTS + "fonts/{fontstack}/{range}.pbf";
   s.sources.enc = { type: "vector", url: "pmtiles://" + CHARTS + "enc.pmtiles", attribution: "NOAA ENC. Not for navigation." };
   s.sources.base = { type: "vector", url: "pmtiles://" + CHARTS + "base.pmtiles", attribution: "© OpenStreetMap" };
@@ -239,7 +268,8 @@ async function start() {
     map.addLayer({ id: "ray-land-case", type: "line", source: "ray", filter: land, layout: cap, paint: { "line-color": "#0a0e13", "line-width": 9 } });
     map.addLayer({ id: "ray", type: "line", source: "ray", filter: reach, paint: { "line-color": "#f4f7fa", "line-width": 1.5 } });
     map.addLayer({ id: "ray-land", type: "line", source: "ray", filter: land, layout: cap, paint: { "line-color": "#f4f7fa", "line-width": 6 } });
-    syncChart(); drawBarrier();   // barrier height is on from the start
+    syncChart(); setMode(mode, false);   // paints the chosen colours and draws barrier height, which is on from the start
+    for (const b of $("modes").children) b.onclick = () => setMode(b.dataset.mode);
     map.on("moveend", () => { syncChart(); drawBarrier(); });
     hint(TAP);
   });
@@ -272,9 +302,9 @@ async function paintTile(A, tx, ty, dark) {
 let barrierJob = 0;
 async function drawBarrier(asked = false) {
   const on = $("barrier").getAttribute("aria-pressed") === "true", job = ++barrierJob, c0 = map.getCenter();
-  const ent = index.find(a => inBox(a.bbox, c0.lat, c0.lng)), dark = !!aelosOn;
+  const ent = index.find(a => inBox(a.bbox, c0.lat, c0.lng)), dark = lightInk();
   $("legend").hidden = !on;
-  $("legend").style.setProperty("--ink", dark ? "#f4f7fa" : "#0a0e13"); $("legend").style.setProperty("--land", dark ? "#2a323a" : "#f3e6b4");
+  $("legend").style.setProperty("--ink", dark ? "#f4f7fa" : "#0a0e13"); $("legend").style.setProperty("--land", aelosOn && STYLES ? STYLES[mode].find(l => l.id === "base-earth").paint["fill-color"] : "#f3e6b4");
   [...$("legend").querySelectorAll(".row i")].forEach((el, k) => el.style.setProperty("--o", (dark ? ALPHA : ALPHA_LIGHT)[k]));
   const clear = () => { if (map.getLayer("barrier")) { map.removeLayer("barrier"); map.removeSource("barrier"); } };
   if (!on || !ent) return clear();
