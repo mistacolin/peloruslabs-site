@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: "40 */2 * * *"   # NOAA posts four runs a day at no fixed minute; checking is cheap
   workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild the forecast even if it is already on the newest run
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,8 +56,9 @@ jobs:
         id: forecast
         continue-on-error: true
         run: |
+          set -o pipefail
           pip install --quiet numpy eccodes requests
-          python scripts/brizo/refresh_forecast.py "$AREAS" | tee refresh.log
+          python scripts/brizo/refresh_forecast.py "$AREAS" ${{ inputs.force && '--force' || '' }} | tee refresh.log
           tail -n 1 refresh.log >> "$GITHUB_OUTPUT"
 
       - name: Keep the new forecast for the next run
