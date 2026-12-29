@@ -39,14 +39,19 @@ jobs:
 
       # The last forecast this job built, so a run that finds nothing new downloads nothing.
       # The key starts with a hash of the forecast files in the repo: publishing a rebuilt area drops the old cache.
+      # Taken before anything overwrites the files, and used for both restoring and saving.
+      - name: Fingerprint the forecast files in the repo
+        id: repo
+        run: echo "hash=${{ hashFiles('public/experiments/brizo-chart/areas/*/forecast.json') }}" >> "$GITHUB_OUTPUT"
+
       - name: Restore the last forecast built
         uses: actions/cache/restore@v4
         with:
           path: |
             ${{ env.AREAS }}/*/forecast.json
             ${{ env.AREAS }}/latest.json
-          key: brizo-forecast-${{ hashFiles('public/experiments/brizo-chart/areas/*/forecast.json') }}-${{ github.run_id }}
-          restore-keys: brizo-forecast-${{ hashFiles('public/experiments/brizo-chart/areas/*/forecast.json') }}-
+          key: brizo-forecast-${{ steps.repo.outputs.hash }}-${{ github.run_id }}
+          restore-keys: brizo-forecast-${{ steps.repo.outputs.hash }}-
 
       - uses: actions/setup-python@v5
         with:
@@ -68,7 +73,7 @@ jobs:
           path: |
             ${{ env.AREAS }}/*/forecast.json
             ${{ env.AREAS }}/latest.json
-          key: brizo-forecast-${{ hashFiles('public/experiments/brizo-chart/areas/*/forecast.json') }}-${{ github.run_id }}
+          key: brizo-forecast-${{ steps.repo.outputs.hash }}-${{ github.run_id }}
 
       # A scheduled run with nothing new stops here. A push always deploys.
       - uses: actions/configure-pages@v5
