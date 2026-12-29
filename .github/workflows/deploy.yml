@@ -1,8 +1,14 @@
+# Deploys the site. Also keeps the Brizo chart experiment's forecast current (source: Brizo spikes/chart-tap/ci/deploy.yml).
+# Same deploy as before, plus: every two hours it asks NOAA for a newer forecast run, rebuilds the Brizo chart
+# experiment's forecast files in the checkout (never committed), and redeploys only if they changed.
+# If the refresh fails for any reason the site still deploys, with the forecast files that are in the repo.
 name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "40 */2 * * *"   # NOAA posts four runs a day at no fixed minute; checking is cheap
   workflow_dispatch:
 
 permissions:
@@ -14,6 +20,9 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  AREAS: public/experiments/brizo-chart/areas
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -22,9 +31,46 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      # The last forecast this job built, so a run that finds nothing new downloads nothing.
+      # The key starts with a hash of the forecast files in the repo: publishing a rebuilt area drops the old cache.
+      - name: Restore the last forecast built
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.AREAS }}/*/forecast.json
+            ${{ env.AREAS }}/latest.json
+          key: brizo-forecast-${{ hashFiles('public/experiments/brizo-chart/areas/*/forecast.json') }}-${{ github.run_id }}
+          restore-keys: brizo-forecast-${{ hashFiles('public/experiments/brizo-chart/areas/*/forecast.json') }}-
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh the forecast
+        id: forecast
+        continue-on-error: true
+        run: |
+          pip install --quiet numpy eccodes requests
+          python scripts/brizo/refresh_forecast.py "$AREAS" | tee refresh.log
+          tail -n 1 refresh.log >> "$GITHUB_OUTPUT"
+
+      - name: Keep the new forecast for the next run
+        if: steps.forecast.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.AREAS }}/*/forecast.json
+            ${{ env.AREAS }}/latest.json
+          key: brizo-forecast-${{ hashFiles('public/experiments/brizo-chart/areas/*/forecast.json') }}-${{ github.run_id }}
+
+      # A scheduled run with nothing new stops here. A push always deploys.
       - uses: actions/configure-pages@v5
+        if: github.event_name != 'schedule' || steps.forecast.outputs.changed == 'true'
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'schedule' || steps.forecast.outputs.changed == 'true'
         with:
           path: public
       - id: deployment
+        if: github.event_name != 'schedule' || steps.forecast.outputs.changed == 'true'
         uses: actions/deploy-pages@v4

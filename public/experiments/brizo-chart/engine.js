@@ -46,10 +46,11 @@ export const haversineKm = (la1, lo1, la2, lo2) => { const r = Math.PI / 180, a 
 // Terrain tiles store 0 for water and whole metres for land, so "land" is any cell above 0. Which cells count as land
 // is decided when the pack is built (area.json land_check.land_rule); the first pack used ground above 1.0 m only.
 export class Area {
-  constructor(base, loadPixels) { this.base = base; this.loadPixels = loadPixels; this.tiles = new Map(); }
+  // `run` names the forecast run to load. It only changes the address, so a new run is never answered from a cached copy.
+  constructor(base, loadPixels, run = "") { this.base = base; this.loadPixels = loadPixels; this.run = run; this.tiles = new Map(); }
   async init() {
     const j = u => fetch(this.base + u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
-    [this.meta, this.fc] = await Promise.all([j("area.json"), j("forecast.json")]);
+    [this.meta, this.fc] = await Promise.all([j("area.json"), j("forecast.json" + (this.run ? "?run=" + encodeURIComponent(this.run) : ""))]);
     [this.coarse, this.fine] = await Promise.all([this.loadPixels(this.base + "mask_coarse.png"), this.loadPixels(this.base + "mask_fine.png")]);
     // one byte per mask pixel: the coarse mask is large, and only one channel is ever read
     const slim = p => { const d = new Uint8Array(p.w * p.h); for (let i = 0; i < d.length; i++) d[i] = p.data[i * 4]; return { w: p.w, h: p.h, data: d }; };

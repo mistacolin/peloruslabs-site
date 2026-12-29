@@ -77,6 +77,10 @@ h1{font-weight:600;font-size:22px;line-height:1.15;margin:4px 0 4px;letter-spaci
 .tabs{display:flex;gap:2px;background:var(--card2);border:1px solid var(--hair);border-radius:10px;padding:3px}
 .tabs button{font:600 13px var(--ui);background:transparent;color:var(--textSecondary);border:0;border-radius:7px;padding:7px 10px;cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--accent);color:var(--onAccent)}
+.fc{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:10px 12px;max-width:230px;font-size:13px;color:var(--textSecondary)}
+.fc b{display:block;color:var(--textPrimary);font-weight:600}.fc .old{color:var(--windTrue)}
+.fc button{font:600 13px var(--ui);margin-top:8px;background:var(--card2);color:var(--textPrimary);border:1px solid var(--hair2);border-radius:10px;padding:7px 10px;min-height:34px;cursor:pointer}
+.fc button.new{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}.fc button:disabled{opacity:.6;cursor:default}
 .modes{background:var(--card);border-color:var(--hair2);border-radius:12px}.modes button{min-height:34px;padding:7px 12px}
 .play{font:600 13px var(--ui);border:0;border-radius:10px;background:var(--accent);color:var(--onAccent);padding:9px 14px;cursor:pointer;min-width:68px}
 .peak{font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--hair2);border-radius:999px;background:var(--card2);color:var(--textSecondary);padding:6px 10px;cursor:pointer}
@@ -114,6 +118,7 @@ svg text{font-family:var(--mono);font-feature-settings:"tnum"}
   <div class="tabs modes" id="modes" role="group" aria-label="Chart colours">
     <button data-mode="day" aria-pressed="false">Day</button><button data-mode="dusk" aria-pressed="false">Dusk</button><button data-mode="night" aria-pressed="true">Night</button>
   </div>
+  <div class="fc" id="fc" hidden aria-live="polite"><b id="fcRun"></b><span id="fcNote"></span><br><button id="fcGo">Check for updates</button></div>
   <div class="legend" id="legend" hidden>
     <div class="label">Barrier height, ft</div>
     <div class="row"><i style="--o:.06"></i><i style="--o:.16"></i><i style="--o:.28"></i><i style="--o:.42"></i><i style="--o:.58"></i></div>
@@ -193,7 +198,43 @@ const fit = (box, want, opts) => { const have = map.getPadding(), need = pad(wan
 // The part of the chart that is on screen.
 const onScreen = () => { const c = map.getContainer(); return new maplibregl.LngLatBounds(map.unproject([EDGE, c.clientHeight - EDGE]), map.unproject([c.clientWidth - EDGE, EDGE])); };
 // an area's files load the first time it is needed
-const useArea = id => { if (!packs.has(id)) packs.set(id, new Area(AREAS + id + "/", loadPixels).init()); return packs.get(id); };
+const useArea = id => { if (!packs.has(id)) packs.set(id, new Area(AREAS + id + "/", loadPixels, onRun).init()); return packs.get(id); };
+// ---- forecast updates. A scheduled job rebuilds every area's forecast when NOAA posts a new model run (four a day) and
+// writes areas/latest.json. The page reads that small file when it opens, every 15 minutes and when its tab comes back
+// into view. A newer run is offered, never swapped in under a reading someone is looking at.
+const CHECK_MIN = 15;
+let onRun = "", newest = null, checkedAt = 0, checkFailed = false, jumpToNow = true;
+const utc = s => new Date(s.replace("Z", ":00Z"));
+// Times on the card are in the time zone of the prepared area under the middle of the chart, as in the panel. Elsewhere, the device's.
+const runText = s => { const c = map && map.getCenter(), a = c && index.find(x => inBox(x.bbox, c.lat, c.lng));
+  return new Intl.DateTimeFormat("en-US", { timeZone: a ? a.tz : undefined, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(utc(s)); };
+function showForecast(busy) {
+  const have = onRun && newest ? (newest.run_utc === onRun ? newest : null) : null, newer = newest && onRun && newest.run_utc > onRun;
+  $("fc").hidden = !onRun && !checkFailed;
+  $("fcRun").textContent = onRun ? `${newest ? newest.model : "RRFS"} forecast from ${runText(onRun)}` : "Forecast";
+  const ended = have && utc(have.ends_utc) < new Date();
+  $("fcNote").className = ended || checkFailed ? "old" : "";
+  $("fcNote").textContent = busy ? "Checking…" : checkFailed ? "Could not check for a newer forecast." : newer ? `A newer one is ready, from ${runText(newest.run_utc)}.`
+    : ended ? `It ended ${runText(have.ends_utc)}. No newer forecast yet.` : "This is the newest forecast.";
+  const b = $("fcGo"); b.disabled = !!busy; b.className = newer ? "new" : ""; b.textContent = newer ? "Update" : "Check for updates";
+}
+async function checkForecast() {
+  showForecast(true);
+  try { const r = await fetch(AREAS + "latest.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error(r.status); newest = await r.json(); checkFailed = false; }
+  catch { checkFailed = true; }
+  checkedAt = Date.now();
+  if (!onRun && newest) onRun = newest.run_utc;       // first look: load the newest
+  showForecast();
+}
+function useNewest() {
+  if (!newest || newest.run_utc === onRun) return;
+  onRun = newest.run_utc; packs.clear(); jumpToNow = true; showForecast();
+  if (spot) tap(spot.lat, spot.lon);                  // redo the open reading on the new forecast
+  drawBarrier();
+}
+$("fcGo").onclick = () => newest && onRun && newest.run_utc > onRun ? useNewest() : checkForecast();
+setInterval(() => { if (!document.hidden) checkForecast(); }, CHECK_MIN * 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - checkedAt > CHECK_MIN * 60000) checkForecast(); });
 // One chart at a time. Where a vector chart pack exists (built with the Aelos chart pipeline, drawn in the Aelos style) it
 // shows once the view is centred inside it and zoomed in. Everywhere else, and zoomed out, is NOAA's own chart image.
 // A pack's low-zoom tiles spill far past its box, which is why packs never show zoomed out.
@@ -245,7 +286,7 @@ async function chartStyle() {
 
 async function start() {
   maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
-  const [style, list] = await Promise.all([chartStyle(), fetch(AREAS + "index.json").then(r => r.json())]);
+  const [style, list] = await Promise.all([chartStyle(), fetch(AREAS + "index.json").then(r => r.json()), checkForecast()]);
   index = list;
   for (const k of PACKS) if (!k.bbox) k.bbox = (index.find(a => a.id === k.id) || {}).bbox;
   for (const a of index) $("pick").add(new Option(a.name, a.id));
@@ -275,8 +316,8 @@ async function start() {
     map.addLayer({ id: "ray-land", type: "line", source: "ray", filter: land, layout: cap, paint: { "line-color": "#f4f7fa", "line-width": 6 } });
     syncChart(); setMode(mode, false);   // paints the chosen colours and draws barrier height, which is on from the start
     for (const b of $("modes").children) b.onclick = () => setMode(b.dataset.mode);
-    map.on("moveend", () => { syncChart(); drawBarrier(); });
-    hint(TAP);
+    map.on("moveend", () => { syncChart(); drawBarrier(); showForecast(); });
+    hint(TAP); showForecast();
   });
   map.on("click", e => tap(e.lngLat.lat, e.lngLat.lng));
 }
@@ -408,12 +449,14 @@ function present(p) {
   $("place").textContent = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? "E" : "W"}`;
   $("where").textContent = `Estimate for this spot · ${A.meta.name}`;
   const run = new Date(A.fc.run_utc.replace("Z", ":00Z")), lc = A.meta.land_check, low = lc ? Math.round((lc.low_land_share || 0) * 100) : 0;
-  $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. A snapshot, not a live forecast. ${openWaterNote(p)}`;
+  $("src").textContent = `${A.fc.model} forecast run ${new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZoneName: "short" }).format(run)}. ${openWaterNote(p)}`;
   $("caveat").hidden = A.meta.id === "puget-sound";
   $("caveat").textContent = "The shelter rule has only been compared with a boat's readings in Puget Sound. Here it is untested." +
     (low >= 10 ? ` About ${low}% of the land in this area sits within 1 m of the water. There the windbreak is mostly trees, and ground height is rounded up to 3 ft.` : "");
   $("panel").hidden = false;
   window.place = rose.show(p);
+  // A run is hours old by the time it is posted, so open on the hour it is now, not on the run's first hour.
+  if (jumpToNow) { jumpToNow = false; const t = A.fc.times.map(utc), i = t.findIndex(x => x >= Date.now() - 30 * 60000); rose.setHour(i < 0 ? t.length - 1 : i); }
 }
 $("close").onclick = () => { if (rose) rose.stop(); $("panel").hidden = true; spot = null; map.getSource("ray").setData({ type: "FeatureCollection", features: [] }); if (tag) tag.remove(); if (arrow) arrow.remove(); if (pin) pin.remove(); showCell(false); map.easeTo({ padding: pad(), duration: 250 }); hint(TAP); };
 addEventListener("resize", () => rose && rose.redraw());
